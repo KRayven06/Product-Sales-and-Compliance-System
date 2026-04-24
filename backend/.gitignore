@@ -1,0 +1,13 @@
+# dependencies
+/node_modules
+
+# build output
+/dist
+
+# database files
+/*.db
+
+# misc
+.DS_Store
+.env*.local
+npm-debug.log*

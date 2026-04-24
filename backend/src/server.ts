@@ -36,17 +36,17 @@ async function start() {
   })
 
   // Graceful shutdown
-  process.on('SIGINT', () => {
+  process.on('SIGINT', async () => {
     console.log('\n[Server] Shutting down...')
-    closeDb()
+    await closeDb()
     server.close(() => {
       console.log('[Server] Closed.')
       process.exit(0)
     })
   })
 
-  process.on('SIGTERM', () => {
-    closeDb()
+  process.on('SIGTERM', async () => {
+    await closeDb()
     server.close(() => process.exit(0))
   })
 }

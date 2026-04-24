@@ -1,102 +1,114 @@
-/* eslint-disable @typescript-eslint/no-var-requires */
-import path from 'path'
+import mysql from 'mysql2/promise'
 import fs from 'fs'
+import path from 'path'
+import dotenv from 'dotenv'
 
-const DB_PATH = path.join(__dirname, '..', '..', 'complyai.db')
-const SCHEMA_PATH = path.join(__dirname, '..', '..', 'database', 'schema.sql')
-const SEED_PATH = path.join(__dirname, '..', '..', 'database', 'seed.sql')
+dotenv.config()
 
-// sql.js types
-interface QueryExecResult {
-  columns: string[]
-  values: any[][]
+// Default fallback configuration for local development
+const dbConfig = {
+  host: process.env.DB_HOST || 'localhost',
+  user: process.env.DB_USER || 'root',
+  password: process.env.DB_PASSWORD || 'password',
+  database: process.env.DB_NAME || 'complyai_db',
+  port: parseInt(process.env.DB_PORT || '3306', 10),
+  multipleStatements: true, // Needed for schema/seed execution
+  waitForConnections: true,
+  connectionLimit: 10,
+  queueLimit: 0
 }
 
-interface SqlDatabase {
-  run(sql: string, params?: any[]): SqlDatabase
-  exec(sql: string, params?: any[]): QueryExecResult[]
-  export(): Uint8Array
-  close(): void
-}
-
-let db: SqlDatabase | null = null
+let pool: mysql.Pool | null = null
 
 /**
- * Initialize and return the SQLite database connection using sql.js.
- * Runs schema.sql and seed.sql on first creation.
+ * Initialize the MySQL connection pool.
  */
-export async function initDb(): Promise<SqlDatabase> {
-  if (db) return db
+export async function initDb(): Promise<mysql.Pool> {
+  if (pool) return pool
 
-  // Dynamic require to avoid TypeScript declaration issues
-  const initSqlJs = require('sql.js')
-  const SQL = await initSqlJs()
+  try {
+    // We first connect without the database to ensure we can create it
+    const initConnection = await mysql.createConnection({
+      host: dbConfig.host,
+      user: dbConfig.user,
+      password: dbConfig.password,
+      port: dbConfig.port,
+      multipleStatements: true
+    })
 
-  const isExisting = fs.existsSync(DB_PATH)
+    // Create database if not exists
+    await initConnection.query(`CREATE DATABASE IF NOT EXISTS ${dbConfig.database}`)
+    await initConnection.query(`USE ${dbConfig.database}`)
 
-  if (isExisting) {
-    const fileBuffer = fs.readFileSync(DB_PATH)
-    db = new SQL.Database(fileBuffer) as SqlDatabase
-  } else {
-    db = new SQL.Database() as SqlDatabase
-  }
-
-  // Enable foreign keys
-  db.run('PRAGMA foreign_keys = ON')
-
-  // Always run schema (IF NOT EXISTS is safe)
-  const schema = fs.readFileSync(SCHEMA_PATH, 'utf-8')
-  // sql.js exec() can handle multiple statements
-  db.run(schema)
-
-  if (!isExisting) {
-    const seed = fs.readFileSync(SEED_PATH, 'utf-8')
-    db.run(seed)
-    saveDb()
-    console.log('[DB] Database created and seeded successfully.')
-  } else {
-    // Check if laws table is empty and seed if needed
-    const result = db.exec('SELECT COUNT(*) as cnt FROM laws')
-    const count = result.length > 0 ? (result[0].values[0][0] as number) : 0
-    if (count === 0) {
-      const seed = fs.readFileSync(SEED_PATH, 'utf-8')
-      db.run(seed)
-      saveDb()
-      console.log('[DB] Empty database detected — seeded with initial data.')
+    // Check if tables already exist to prevent wiping data on every server restart
+    const [tables] = await initConnection.query<mysql.RowDataPacket[]>("SHOW TABLES LIKE 'Region'")
+    
+    if (tables.length === 0) {
+      // Execute schema (creates DB and tables)
+      const SCHEMA_PATH = path.join(__dirname, '..', '..', 'database', 'schema.sql')
+      const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf-8')
+      
+      // mysql2 driver does not support the CLI 'DELIMITER' command, 
+      // so we manually parse and execute triggers separately.
+      const parts = schemaSql.split(/DELIMITER \/\//)
+      
+      // The first part is standard SQL
+      if (parts[0].trim()) {
+        await initConnection.query(parts[0])
+      }
+      
+      // The remaining parts are triggers ending with '//\nDELIMITER ;'
+      for (let i = 1; i < parts.length; i++) {
+        const triggerPart = parts[i].split(/DELIMITER ;/)[0].trim()
+        const cleanTrigger = triggerPart.replace(/\/\/$/, '').trim()
+        if (cleanTrigger) {
+          // Need to ensure we are in the right database for triggers
+          await initConnection.query(`USE ${dbConfig.database}`)
+          await initConnection.query(cleanTrigger)
+        }
+      }
+      
+      console.log('[DB] Database, tables, and triggers newly ensured.')
     }
-  }
 
-  return db
-}
+    // Execute seed if table Region is empty
+    await initConnection.query(`USE ${dbConfig.database}`)
+    const [rows] = await initConnection.query<mysql.RowDataPacket[]>('SELECT COUNT(*) as count FROM Region')
+    if (rows[0].count === 0) {
+      const SEED_PATH = path.join(__dirname, '..', '..', 'database', 'seed.sql')
+      const seedSql = fs.readFileSync(SEED_PATH, 'utf-8')
+      await initConnection.query(seedSql)
+      console.log('[DB] Initial data seeded successfully.')
+    }
 
-/**
- * Get the current database instance (must call initDb first).
- */
-export function getDb(): SqlDatabase {
-  if (!db) throw new Error('Database not initialized. Call initDb() first.')
-  return db
-}
+    await initConnection.end()
 
-/**
- * Persist the in-memory database to disk.
- */
-export function saveDb(): void {
-  if (!db) return
-  const data = db.export()
-  const buffer = Buffer.from(data)
-  fs.writeFileSync(DB_PATH, buffer)
-}
+    // Now create the actual application pool bound to the database
+    pool = mysql.createPool(dbConfig)
+    console.log('[DB] MySQL connection pool established.')
 
-/**
- * Close the database connection gracefully.
- */
-export function closeDb(): void {
-  if (db) {
-    saveDb()
-    db.close()
-    db = null
-    console.log('[DB] Connection closed.')
+    return pool
+  } catch (error) {
+    console.error('[DB] Failed to initialize database:', error)
+    throw error
   }
 }
 
-export type { SqlDatabase, QueryExecResult }
+/**
+ * Get the current database connection pool.
+ */
+export function getDb(): mysql.Pool {
+  if (!pool) throw new Error('Database not initialized. Call initDb() first.')
+  return pool
+}
+
+/**
+ * Close the database connection pool gracefully.
+ */
+export async function closeDb(): Promise<void> {
+  if (pool) {
+    await pool.end()
+    pool = null
+    console.log('[DB] Connection pool closed.')
+  }
+}

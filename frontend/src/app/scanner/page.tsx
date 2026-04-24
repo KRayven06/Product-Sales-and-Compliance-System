@@ -206,10 +206,17 @@ function AnalysisProcess({ payload, onComplete }: { payload: { productName: stri
       setProgress(10)
       setLogs(prev => [...prev, { agent: 'System', message: `Waking pipeline. Extractor -> Retrieval -> Evaluator -> Critic -> Judge`, color: 'text-muted-foreground' }])
       
-      const res = await fetch('/api/analyze', {
+      const mappedRegionId = payload.regions.includes('EU') ? 1 : payload.regions.includes('US') ? 2 : payload.regions.includes('IN') ? 3 : 4
+      
+      const res = await fetch('/api/product', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify({
+          productName: payload.productName,
+          description: payload.description,
+          price: 99.99, // Default price for DBMS insert
+          regionId: mappedRegionId
+        })
       })
       const results = await res.json()
 
@@ -238,7 +245,39 @@ function AnalysisProcess({ payload, onComplete }: { payload: { productName: stri
 
       if (active) {
         setProgress(100)
-        onComplete(results.data)
+        
+        // Map database result to the UI report structure
+        const dbData = results.data
+        const violations = dbData.compliance_checks
+          .filter((c: any) => c.compliance_status === 'NON_COMPLIANT')
+          .map((c: any, i: number) => ({
+            id: `viol-${i}`,
+            featureId: dbData.productId.toString(),
+            featureName: payload.productName,
+            lawId: `law-${i}`,
+            lawName: c.regulation_name,
+            article: 'Database Check',
+            explanation: c.description,
+            evidence: `Failed DB validation for ${c.regulation_name}`,
+            severity: 'high',
+            validatedByCritic: true,
+            remedyHint: 'Review product parameters.'
+          }))
+
+        const score = 100 - (violations.length * 20)
+        
+        onComplete({
+          id: dbData.productId.toString(),
+          productName: payload.productName,
+          timestamp: new Date().toISOString(),
+          overallScore: Math.max(0, score),
+          confidenceScore: 100,
+          riskLevel: score < 50 ? 'High' : score < 80 ? 'Moderate' : 'Low',
+          totalFeaturesAnalyzed: 1,
+          violations: violations,
+          regions: payload.regions,
+          anonymized: payload.anonymize
+        } as any)
       }
     }
 

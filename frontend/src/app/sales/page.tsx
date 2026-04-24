@@ -1,185 +1,198 @@
 "use client"
 
-import React, { useEffect, useState } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ShoppingCart, Plus, Loader2, CheckCircle2, XCircle } from "lucide-react"
+import React, { useEffect, useState, useMemo } from 'react'
+import { Card, CardContent } from "@/components/ui/card"
+import { ShoppingCart, Plus, Loader2, Search, ArrowUpDown, ChevronDown, ChevronUp, Filter, DollarSign, TrendingUp, Hash } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import Link from 'next/link'
 
-export default function SalesPage() {
+export default function SalesHistoryPage() {
   const [loading, setLoading] = useState(true)
   const [sales, setSales] = useState<any[]>([])
-  const [products, setProducts] = useState<any[]>([])
-  
-  const [productId, setProductId] = useState('')
-  const [quantity, setQuantity] = useState('1')
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [successMsg, setSuccessMsg] = useState('')
-  const [errorMsg, setErrorMsg] = useState('')
+  const [regions, setRegions] = useState<any[]>([])
 
-  const fetchSales = async () => {
-    try {
-      const res = await fetch('/api/sales')
-      const data = await res.json()
-      if (data.success) setSales(data.data)
-    } catch (err) {
-      console.error(err)
-    }
-  }
-
-  const fetchProducts = async () => {
-    try {
-      const res = await fetch('/api/products')
-      const data = await res.json()
-      if (data.success) {
-        setProducts(data.data)
-        if (data.data.length > 0) setProductId(data.data[0].product_id.toString())
-      }
-    } catch (err) {
-      console.error(err)
-    }
-  }
+  const [searchTerm, setSearchTerm] = useState('')
+  const [filterRegion, setFilterRegion] = useState('ALL')
+  const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' }>({ key: 'sale_date', direction: 'desc' })
 
   useEffect(() => {
-    Promise.all([fetchSales(), fetchProducts()]).then(() => setLoading(false))
+    Promise.all([
+      fetch('/api/sales').then(r => r.json()),
+      fetch('/api/regions').then(r => r.json())
+    ]).then(([salesRes, regionsRes]) => {
+      if (salesRes.success) setSales(salesRes.data)
+      if (regionsRes.success) setRegions(regionsRes.data)
+    }).catch(console.error).finally(() => setLoading(false))
   }, [])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!productId || !quantity) return
-
-    setIsSubmitting(true)
-    setSuccessMsg('')
-    setErrorMsg('')
-
-    try {
-      const res = await fetch('/api/sale', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: 2, // Hardcoded valid User ID for demo
-          regionId: 1, // Hardcoded valid Region ID for demo
-          products: [{ productId: parseInt(productId), quantity: parseInt(quantity) }]
-        })
-      })
-      
-      const data = await res.json()
-      if (data.success) {
-        setSuccessMsg(`Success! Sale was securely processed using SQL Transactions.`)
-        setQuantity('1')
-        await fetchSales() // Refresh table dynamically
-        
-        setTimeout(() => setSuccessMsg(''), 5000)
-      } else {
-        // Render exact backend error (e.g. Quantity <= 0 DB Trigger Error)
-        setErrorMsg(data.error || 'Failed to process sale transaction.')
-      }
-    } catch (err: any) {
-      console.error(err)
-      setErrorMsg(err.message || 'Network error occurred during transaction.')
-    } finally {
-      setIsSubmitting(false)
-    }
+  const handleSort = (key: string) => {
+    setSortConfig(prev => ({ key, direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc' }))
   }
 
-  if (loading) return <div className="p-8 text-center flex justify-center items-center h-64"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+  const filtered = useMemo(() => {
+    let data = [...sales]
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase()
+      data = data.filter(s =>
+        s.sale_id.toString().includes(q) ||
+        (s.products_sold && s.products_sold.toLowerCase().includes(q)) ||
+        (s.buyer_name && s.buyer_name.toLowerCase().includes(q))
+      )
+    }
+    if (filterRegion !== 'ALL') data = data.filter(s => s.sale_region === filterRegion)
+
+    data.sort((a, b) => {
+      let av = a[sortConfig.key], bv = b[sortConfig.key]
+      if (sortConfig.key === 'total_amount') { av = parseFloat(av); bv = parseFloat(bv) }
+      else if (sortConfig.key === 'sale_date') { av = new Date(av).getTime(); bv = new Date(bv).getTime() }
+      if (av < bv) return sortConfig.direction === 'asc' ? -1 : 1
+      if (av > bv) return sortConfig.direction === 'asc' ? 1 : -1
+      return 0
+    })
+    return data
+  }, [sales, searchTerm, filterRegion, sortConfig])
+
+  // Stats
+  const totalRevenue = sales.reduce((sum, s) => sum + parseFloat(s.total_amount || 0), 0)
+  const avgOrder = sales.length > 0 ? totalRevenue / sales.length : 0
+
+  const SortIcon = ({ col }: { col: string }) => {
+    if (sortConfig.key !== col) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-30" />
+    return sortConfig.direction === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-primary" /> : <ChevronDown className="w-3 h-3 ml-1 text-primary" />
+  }
+
+  if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-6xl space-y-8">
-      <div className="flex items-center gap-3">
-        <ShoppingCart className="w-8 h-8 text-primary"/> 
-        <h1 className="text-3xl font-bold tracking-tight">Sales Ledger</h1>
+    <div className="container mx-auto max-w-7xl space-y-6">
+      {/* HEADER */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <ShoppingCart className="w-8 h-8 text-primary" />
+          <div>
+            <h1 className="text-3xl font-extrabold tracking-tight">Sales Ledger</h1>
+            <p className="text-sm text-muted-foreground">Complete transaction history with advanced filtering</p>
+          </div>
+        </div>
+        <Link href="/sales/new">
+          <Button className="bg-primary hover:bg-primary/90 flex items-center gap-2 shadow-sm h-11 px-6">
+            <Plus className="w-4 h-4" /> Record New Sale
+          </Button>
+        </Link>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-        {/* ADD SALE FORM */}
-        <div className="md:col-span-1">
-          <Card className="glass-dark border-primary/20 sticky top-24">
-            <CardHeader className="bg-muted/10 border-b">
-              <CardTitle className="text-lg flex items-center gap-2"><Plus className="w-4 h-4"/> Record New Sale</CardTitle>
-            </CardHeader>
-            <CardContent className="p-6">
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="product">Product</Label>
-                  <select 
-                    id="product" 
-                    value={productId} 
-                    onChange={e => setProductId(e.target.value)}
-                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {products.map(p => (
-                      <option key={p.product_id} value={p.product_id}>
-                        {p.product_name} (${parseFloat(p.price).toFixed(2)})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                
-                <div className="space-y-2">
-                  <Label htmlFor="quantity">Quantity</Label>
-                  <Input id="quantity" type="number" min="1" placeholder="E.g., 5" value={quantity} onChange={e => setQuantity(e.target.value)} required />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="date">Date</Label>
-                  <Input id="date" type="date" defaultValue={new Date().toISOString().split('T')[0]} readOnly className="text-muted-foreground bg-muted/30" />
-                </div>
-
-                <Button type="submit" disabled={isSubmitting} className="w-full mt-4 bg-emerald-600 hover:bg-emerald-700">
-                  {isSubmitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : 'Process Sale Transaction'}
-                </Button>
-
-                {successMsg && (
-                  <div className="mt-4 p-3 bg-emerald-500/10 border border-emerald-500/20 rounded-md flex items-start gap-2 text-emerald-500 text-sm">
-                    <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
-                    <p>{successMsg}</p>
-                  </div>
-                )}
-
-                {errorMsg && (
-                  <div className="mt-4 p-3 bg-red-500/10 border border-red-500/20 rounded-md flex items-start gap-2 text-red-500 text-sm">
-                    <XCircle className="w-4 h-4 mt-0.5 shrink-0" />
-                    <p>{errorMsg}</p>
-                  </div>
-                )}
-              </form>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* SALES TABLE */}
-        <div className="md:col-span-2">
-          <Card className="glass-dark border-border">
-            <CardContent className="p-0 overflow-x-auto">
-              <table className="w-full text-sm text-left">
-                <thead className="bg-muted/30 text-muted-foreground text-xs uppercase">
-                  <tr>
-                    <th className="px-6 py-4">ID</th>
-                    <th className="px-6 py-4">Date</th>
-                    <th className="px-6 py-4">Products (Qty)</th>
-                    <th className="px-6 py-4">Total Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {sales.map(s => (
-                    <tr key={s.sale_id} className="hover:bg-muted/20">
-                      <td className="px-6 py-4 font-mono text-muted-foreground">#{s.sale_id}</td>
-                      <td className="px-6 py-4 text-muted-foreground">{new Date(s.sale_date).toLocaleDateString()}</td>
-                      <td className="px-6 py-4 text-primary font-medium">{s.products_sold}</td>
-                      <td className="px-6 py-4 font-bold text-emerald-500">${parseFloat(s.total_amount).toFixed(2)}</td>
-                    </tr>
-                  ))}
-                  {sales.length === 0 && (
-                    <tr><td colSpan={4} className="text-center py-8 text-muted-foreground">No sales found.</td></tr>
-                  )}
-                </tbody>
-              </table>
-            </CardContent>
-          </Card>
-        </div>
+      {/* STAT CARDS */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card className="bg-card shadow-sm border-border overflow-hidden">
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center shrink-0">
+              <Hash className="w-5 h-5 text-purple-500" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total Transactions</p>
+              <p className="text-2xl font-black text-foreground">{sales.length}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card shadow-sm border-border overflow-hidden">
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
+              <DollarSign className="w-5 h-5 text-emerald-500" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total Revenue</p>
+              <p className="text-2xl font-black text-emerald-500">${totalRevenue.toFixed(2)}</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card className="bg-card shadow-sm border-border overflow-hidden">
+          <CardContent className="p-5 flex items-center gap-4">
+            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
+              <TrendingUp className="w-5 h-5 text-blue-500" />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Avg. Order Value</p>
+              <p className="text-2xl font-black text-blue-500">${avgOrder.toFixed(2)}</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
+
+      {/* TABLE CARD */}
+      <Card className="bg-card shadow-sm border-border overflow-hidden">
+        {/* FILTERS */}
+        <div className="p-4 border-b bg-muted/20 flex flex-col md:flex-row gap-3 items-center justify-between">
+          <div className="relative w-full md:w-80">
+            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Search by ID, product, or buyer..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              className="pl-9 bg-background shadow-sm h-9 text-sm"
+            />
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <Filter className="w-3.5 h-3.5" />
+              <select value={filterRegion} onChange={e => setFilterRegion(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
+                <option value="ALL">All Regions</option>
+                {regions.map(r => <option key={r.region_id} value={r.region_name}>{r.region_name}</option>)}
+              </select>
+            </div>
+            <span className="text-[10px] text-muted-foreground bg-muted px-2 py-1 rounded font-semibold">{filtered.length} records</span>
+          </div>
+        </div>
+
+        {/* TABLE */}
+        <CardContent className="p-0 overflow-x-auto">
+          <table className="w-full text-sm text-left">
+            <thead className="bg-muted/40 text-muted-foreground text-[10px] uppercase tracking-widest font-bold border-b">
+              <tr>
+                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('sale_id')}>
+                  <div className="flex items-center">Sale ID <SortIcon col="sale_id" /></div>
+                </th>
+                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('sale_date')}>
+                  <div className="flex items-center">Date <SortIcon col="sale_date" /></div>
+                </th>
+                <th className="px-5 py-3.5">Buyer</th>
+                <th className="px-5 py-3.5">Products</th>
+                <th className="px-5 py-3.5">Region</th>
+                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('total_amount')}>
+                  <div className="flex items-center">Amount <SortIcon col="total_amount" /></div>
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border bg-background">
+              {filtered.map(s => (
+                <tr key={s.sale_id} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-5 py-3.5 font-mono font-medium text-muted-foreground">#{s.sale_id}</td>
+                  <td className="px-5 py-3.5">
+                    <div className="font-medium text-foreground">{new Date(s.sale_date).toLocaleDateString()}</div>
+                    <div className="text-[10px] text-muted-foreground">{new Date(s.sale_date).toLocaleTimeString()}</div>
+                  </td>
+                  <td className="px-5 py-3.5 text-foreground font-medium">{s.buyer_name || 'System'}</td>
+                  <td className="px-5 py-3.5">
+                    {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => (
+                      <div key={i} className="flex items-center gap-1.5 mb-0.5 last:mb-0">
+                        <span className="w-1 h-1 rounded-full bg-primary/40" />
+                        <span className="text-xs line-clamp-1">{p.trim()}</span>
+                      </div>
+                    )) : 'N/A'}
+                  </td>
+                  <td className="px-5 py-3.5">
+                    <span className="bg-muted px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-tight">{s.sale_region || 'Global'}</span>
+                  </td>
+                  <td className="px-5 py-3.5 font-bold text-emerald-500 text-base">${parseFloat(s.total_amount).toFixed(2)}</td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr><td colSpan={6} className="text-center py-16 text-muted-foreground">No sales records found.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
     </div>
   )
 }

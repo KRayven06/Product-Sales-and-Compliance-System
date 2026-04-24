@@ -1,83 +1,238 @@
 "use client"
 
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import { Card, CardContent } from "@/components/ui/card"
-import { Activity, Clock, ShieldAlert, Loader2 } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import { Activity, Clock, Loader2, Search, Filter, Database, Plus, RefreshCw, Trash2, FileText, Package, ShoppingCart, ShieldCheck, ArrowDownUp } from "lucide-react"
 
 export default function AuditLogsPage() {
   const [loading, setLoading] = useState(true)
   const [auditLogs, setAuditLogs] = useState<any[]>([])
+  const [searchTerm, setSearchTerm] = useState('')
+  const [filterAction, setFilterAction] = useState('ALL')
+  const [filterTable, setFilterTable] = useState('ALL')
 
   useEffect(() => {
     fetch('/api/audit-log')
       .then(res => res.json())
       .then(data => {
         if (data.success) {
-          // Sort by latest first
-          const sorted = data.data.sort((a: any, b: any) => 
+          const sorted = data.data.sort((a: any, b: any) =>
             new Date(b.action_timestamp).getTime() - new Date(a.action_timestamp).getTime()
           )
           setAuditLogs(sorted)
         }
         setLoading(false)
       })
-      .catch(err => {
-        console.error(err)
-        setLoading(false)
-      })
+      .catch(() => setLoading(false))
   }, [])
 
-  if (loading) return <div className="p-8 text-center flex justify-center items-center h-64"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
+  const actionConfig: Record<string, { icon: React.ReactNode, bg: string, text: string, border: string }> = {
+    'INSERT': { icon: <Plus className="w-3 h-3" />, bg: 'bg-emerald-500/10', text: 'text-emerald-500', border: 'border-emerald-500/20' },
+    'UPDATE': { icon: <RefreshCw className="w-3 h-3" />, bg: 'bg-blue-500/10', text: 'text-blue-500', border: 'border-blue-500/20' },
+    'DELETE': { icon: <Trash2 className="w-3 h-3" />, bg: 'bg-red-500/10', text: 'text-red-500', border: 'border-red-500/20' },
+    'COMPLIANCE_CHECK': { icon: <ShieldCheck className="w-3 h-3" />, bg: 'bg-purple-500/10', text: 'text-purple-500', border: 'border-purple-500/20' },
+  }
+
+  const tableIcon = (tableName: string) => {
+    if (tableName === 'Product') return <Package className="w-4 h-4" />
+    if (tableName === 'Sale' || tableName === 'Sale_Product') return <ShoppingCart className="w-4 h-4" />
+    if (tableName?.includes('Compliance')) return <ShieldCheck className="w-4 h-4" />
+    return <Database className="w-4 h-4" />
+  }
+
+  const getActionBadge = (action: string) => {
+    const cfg = actionConfig[action] || { icon: <FileText className="w-3 h-3" />, bg: 'bg-slate-50', text: 'text-slate-700', border: 'border-slate-200' }
+    return (
+      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${cfg.bg} ${cfg.text} ${cfg.border}`}>
+        {cfg.icon} {action}
+      </span>
+    )
+  }
+
+  const uniqueActions = useMemo(() => [...new Set(auditLogs.map(l => l.action_type))], [auditLogs])
+  const uniqueTables = useMemo(() => [...new Set(auditLogs.map(l => l.table_name))], [auditLogs])
+
+  const filtered = useMemo(() => {
+    let data = [...auditLogs]
+    if (searchTerm) {
+      const q = searchTerm.toLowerCase()
+      data = data.filter(l => l.details?.toLowerCase().includes(q) || l.table_name?.toLowerCase().includes(q))
+    }
+    if (filterAction !== 'ALL') data = data.filter(l => l.action_type === filterAction)
+    if (filterTable !== 'ALL') data = data.filter(l => l.table_name === filterTable)
+    return data
+  }, [auditLogs, searchTerm, filterAction, filterTable])
+
+  // Group by date
+  const grouped = useMemo(() => {
+    const groups: Record<string, typeof filtered> = {}
+    filtered.forEach(log => {
+      const dateKey = new Date(log.action_timestamp).toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+      if (!groups[dateKey]) groups[dateKey] = []
+      groups[dateKey].push(log)
+    })
+    return groups
+  }, [filtered])
+
+  const relativeTime = (ts: string) => {
+    const diff = Date.now() - new Date(ts).getTime()
+    const mins = Math.floor(diff / 60000)
+    if (mins < 1) return 'Just now'
+    if (mins < 60) return `${mins}m ago`
+    const hrs = Math.floor(mins / 60)
+    if (hrs < 24) return `${hrs}h ago`
+    const days = Math.floor(hrs / 24)
+    return `${days}d ago`
+  }
+
+  if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
 
   return (
-    <div className="container mx-auto px-4 py-8 max-w-5xl space-y-8">
-      <div className="flex items-center gap-3 mb-2">
-        <Activity className="w-8 h-8 text-primary"/> 
-        <h1 className="text-3xl font-bold tracking-tight">System Audit Logs</h1>
-      </div>
-      
-      <div className="bg-primary/10 border border-primary/20 p-4 rounded-lg flex gap-3 items-start mb-6">
-        <ShieldAlert className="w-5 h-5 text-primary shrink-0 mt-0.5" />
-        <p className="text-sm text-primary-foreground/80">
-          <strong className="text-primary">DBMS Concept Demonstrated: Database Triggers.</strong><br/>
-          These logs are automatically generated by background MySQL triggers (<code className="bg-black/30 px-1 rounded">AFTER INSERT</code>, <code className="bg-black/30 px-1 rounded">AFTER UPDATE</code>) residing entirely within the database schema, ensuring data auditing cannot be bypassed by the application layer.
-        </p>
+    <div className="container mx-auto max-w-5xl space-y-6">
+      {/* HEADER */}
+      <div className="flex items-center gap-3">
+        <Activity className="w-8 h-8 text-primary" />
+        <div>
+          <h1 className="text-3xl font-extrabold tracking-tight">Audit Trail</h1>
+          <p className="text-sm text-muted-foreground">Trigger-generated immutable system log</p>
+        </div>
       </div>
 
-      <Card className="glass-dark border-border shadow-2xl">
-        <CardContent className="p-0 bg-black/40 font-mono">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-muted/30 text-muted-foreground text-xs uppercase tracking-wider">
-              <tr>
-                <th className="px-6 py-4 font-semibold">User ID</th>
-                <th className="px-6 py-4 font-semibold">Action</th>
-                <th className="px-6 py-4 font-semibold">Timestamp</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/20">
-              {auditLogs.map(log => (
-                <tr key={log.log_id} className="hover:bg-white/5 transition-colors">
-                  <td className="px-6 py-5 text-muted-foreground">
-                    {/* Database triggers run as SYSTEM since they aren't bound to web users */}
-                    SYSTEM
-                  </td>
-                  <td className="px-6 py-5">
-                    <span className="font-bold text-primary mr-2">[{log.action_type}]</span>
-                    <span className="text-foreground/90">{log.details}</span>
-                  </td>
-                  <td className="px-6 py-5 text-muted-foreground flex items-center gap-2 mt-0.5">
-                    <Clock className="w-4 h-4" />
-                    {new Date(log.action_timestamp).toLocaleString()}
-                  </td>
-                </tr>
+      {/* INFO BANNER */}
+      <div className="relative overflow-hidden rounded-xl bg-gradient-to-r from-primary/5 via-primary/10 to-primary/5 border border-primary/20 p-5">
+        <div className="absolute -right-8 -top-8 opacity-[0.04]"><Database className="w-40 h-40" /></div>
+        <div className="flex items-start gap-3 relative z-10">
+          <Database className="w-5 h-5 text-primary shrink-0 mt-0.5" />
+          <div className="text-sm">
+            <strong className="text-primary">DBMS Trigger Engine.</strong>
+            <span className="text-muted-foreground ml-1">
+              Every entry is auto-generated by MySQL triggers (<code className="bg-muted px-1 rounded text-[11px] font-mono">AFTER INSERT</code>, <code className="bg-muted px-1 rounded text-[11px] font-mono">AFTER UPDATE</code>) — cannot be bypassed by the application layer.
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* STAT CARDS */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <Card className="bg-card shadow-sm border-border overflow-hidden">
+          <CardContent className="p-4 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0"><Activity className="w-5 h-5 text-blue-500" /></div>
+            <div>
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total Events</p>
+              <p className="text-xl font-black">{auditLogs.length}</p>
+            </div>
+          </CardContent>
+        </Card>
+        {['INSERT', 'UPDATE', 'DELETE'].map(action => {
+          const count = auditLogs.filter(l => l.action_type === action).length
+          const cfg = actionConfig[action]
+          return (
+            <Card key={action} className="bg-card shadow-sm border-border overflow-hidden">
+              <CardContent className="p-4 flex items-center gap-3">
+                <div className={`w-10 h-10 rounded-lg ${cfg.bg} flex items-center justify-center shrink-0 ${cfg.text}`}>{cfg.icon}</div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{action}s</p>
+                  <p className={`text-xl font-black ${cfg.text}`}>{count}</p>
+                </div>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+
+      {/* FILTERS */}
+      <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
+        <div className="relative w-full md:w-80">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <Input placeholder="Search logs..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-9 bg-background shadow-sm h-9 text-sm" />
+        </div>
+        <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Filter className="w-3.5 h-3.5" />
+            <select value={filterAction} onChange={e => setFilterAction(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
+              <option value="ALL">All Actions</option>
+              {uniqueActions.map(a => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </div>
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <Database className="w-3.5 h-3.5" />
+            <select value={filterTable} onChange={e => setFilterTable(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
+              <option value="ALL">All Tables</option>
+              {uniqueTables.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+          </div>
+          <span className="text-[10px] text-muted-foreground bg-muted px-2 py-1 rounded font-semibold">{filtered.length} events</span>
+        </div>
+      </div>
+
+      {/* TIMELINE */}
+      <div className="space-y-8">
+        {Object.entries(grouped).map(([dateLabel, logs]) => (
+          <div key={dateLabel}>
+            {/* Date Header */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center shrink-0">
+                <Clock className="w-4 h-4 text-muted-foreground" />
+              </div>
+              <h3 className="text-sm font-bold text-foreground">{dateLabel}</h3>
+              <div className="flex-1 h-px bg-border" />
+              <span className="text-[10px] text-muted-foreground bg-muted px-2 py-0.5 rounded font-semibold">{logs.length} events</span>
+            </div>
+
+            {/* Timeline Items */}
+            <div className="ml-4 border-l-2 border-border pl-6 space-y-0">
+              {logs.map((log, idx) => (
+                <div key={log.log_id} className="relative group">
+                  {/* Timeline dot */}
+                  <div className={`absolute -left-[31px] top-5 w-3 h-3 rounded-full border-2 border-background ${
+                    log.action_type === 'INSERT' ? 'bg-emerald-500' :
+                    log.action_type === 'UPDATE' ? 'bg-blue-500' :
+                    log.action_type === 'DELETE' ? 'bg-red-500' : 'bg-slate-400'
+                  }`} />
+
+                  <div className="py-3 px-4 rounded-lg hover:bg-muted/30 transition-colors cursor-default">
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                      {/* Action badge */}
+                      {getActionBadge(log.action_type)}
+
+                      {/* Table badge */}
+                      <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+                        {tableIcon(log.table_name)}
+                        <span className="font-semibold">{log.table_name}</span>
+                        <span className="text-muted-foreground/50">#{log.record_id}</span>
+                      </div>
+
+                      {/* Timestamp */}
+                      <div className="sm:ml-auto flex items-center gap-1.5 text-[10px] text-muted-foreground">
+                        <Clock className="w-3 h-3" />
+                        <span>{new Date(log.action_timestamp).toLocaleTimeString()}</span>
+                        <span className="text-muted-foreground/50">·</span>
+                        <span className="font-medium">{relativeTime(log.action_timestamp)}</span>
+                      </div>
+                    </div>
+
+                    {/* Details */}
+                    <p className="mt-2 text-sm text-foreground/80 leading-relaxed">
+                      {log.details}
+                    </p>
+                  </div>
+
+                  {idx < logs.length - 1 && <div className="h-px bg-border/50 mx-4" />}
+                </div>
               ))}
-              {auditLogs.length === 0 && (
-                <tr><td colSpan={3} className="text-center py-12 text-muted-foreground">No audit logs available. Try inserting a product to fire the trigger!</td></tr>
-              )}
-            </tbody>
-          </table>
-        </CardContent>
-      </Card>
+            </div>
+          </div>
+        ))}
+
+        {filtered.length === 0 && (
+          <div className="text-center py-20">
+            <Activity className="w-12 h-12 mx-auto mb-4 text-muted-foreground/20" />
+            <p className="font-semibold text-muted-foreground">No audit events found.</p>
+            <p className="text-xs text-muted-foreground/60 mt-1">Try inserting a product to fire the database trigger.</p>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

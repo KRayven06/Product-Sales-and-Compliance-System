@@ -5,6 +5,45 @@ import mysql from 'mysql2/promise'
 const router = Router()
 
 /**
+ * 0. POST /api/login
+ * Authenticate user and return user details.
+ */
+router.post('/login', async (req: Request, res: Response) => {
+  try {
+    const { email, password } = req.body
+    if (!email || !password) {
+      return res.status(400).json({ success: false, error: 'Email and password are required' })
+    }
+
+    const pool = getDb()
+    // NOTE: In production, use bcrypt.compare() with hashed passwords. 
+    // For this demonstration, we are matching against the seed password_hash strings.
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(
+      'SELECT user_id, username, email, role FROM Users WHERE email = ? AND password_hash = ?',
+      [email, password]
+    )
+
+    if (rows.length > 0) {
+      const user = rows[0]
+      return res.json({ 
+        success: true, 
+        user: {
+          id: user.user_id,
+          username: user.username,
+          email: user.email,
+          role: user.role
+        }
+      })
+    } else {
+      return res.status(401).json({ success: false, error: 'Invalid email or password' })
+    }
+  } catch (error: unknown) {
+    console.error('[API] Login error:', error)
+    return res.status(500).json({ success: false, error: 'Internal Server Error' })
+  }
+})
+
+/**
  * 1. GET /api/regions
  * Fetch all regions
  */
@@ -32,9 +71,11 @@ router.get('/products', async (_req: Request, res: Response) => {
           p.product_name, 
           p.description, 
           p.price,
+          p.region_id,
           p.created_at,
           (SELECT COUNT(*) FROM Sale_Product sp WHERE sp.product_id = p.product_id) as times_sold,
-          GROUP_CONCAT(DISTINCT r.region_name SEPARATOR ', ') as applicable_regions
+          GROUP_CONCAT(DISTINCT r.region_name SEPARATOR ', ') as applicable_regions,
+          GROUP_CONCAT(DISTINCT cd.status) as compliance_status
       FROM Product p
       LEFT JOIN Compliance_Detail cd ON p.product_id = cd.product_id
       LEFT JOIN Compliance_Regulation cr ON cd.regulation_id = cr.regulation_id
@@ -51,13 +92,17 @@ router.get('/products', async (_req: Request, res: Response) => {
 
 /**
  * 3. POST /api/product
- * Insert new product and map compliance regulations
+ * Insert new product. Compliance regulations are now dynamically evaluated by the database trigger!
  */
 router.post('/product', async (req: Request, res: Response) => {
   const pool = getDb()
   const connection = await pool.getConnection()
   try {
-    const { productName, description, price, regionId } = req.body
+    // Note: frontend sends 'description' which we map to 'category' for rule engine
+    const { 
+      productName, description, price, regionId,
+      hasExpiryDate, hasUserConsent, storesPersonalData, hasReturnPolicy 
+    } = req.body
 
     if (!productName || price === undefined || price < 0) {
       return res.status(400).json({ success: false, error: 'Invalid product details. Price must be >= 0.' })
@@ -65,39 +110,31 @@ router.post('/product', async (req: Request, res: Response) => {
 
     await connection.beginTransaction()
 
-    // Insert product
+    // Insert product (Database Trigger 'trg_product_compliance' handles ALL rule evaluation!)
     const [result] = await connection.query<mysql.ResultSetHeader>(
-      'INSERT INTO Product (product_name, description, price) VALUES (?, ?, ?)',
-      [productName, description, price]
+      `INSERT INTO Product 
+      (product_name, description, category, expiry_date, price, region_id, 
+       has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        productName, description, description, null, price, regionId || null,
+        hasExpiryDate ? 1 : 0, 
+        hasUserConsent ? 1 : 0, 
+        storesPersonalData ? 1 : 0, 
+        hasReturnPolicy ? 1 : 0
+      ]
     )
     const productId = result.insertId
 
-    // 1. Fetch applicable regulations (purely DB driven)
-    let regQuery = 'SELECT regulation_id FROM Compliance_Regulation'
-    let regParams: any[] = []
-    if (regionId) {
-      regQuery += ' WHERE region_id = ?'
-      regParams.push(regionId)
-    }
-
-    const [regulations] = await connection.query<mysql.RowDataPacket[]>(regQuery, regParams)
-
-    // Insert baseline compliance checks (defaults to PENDING in schema)
-    for (const reg of regulations) {
-      await connection.query(
-        'INSERT INTO Compliance_Detail (product_id, regulation_id) VALUES (?, ?)',
-        [productId, reg.regulation_id]
-      )
-    }
-
     await connection.commit()
 
-    // 2 & 3. Check compliance status from Compliance_Detail and return details
+    // Check what the database evaluated dynamically from the Rules engine
     const [complianceChecks] = await pool.query<mysql.RowDataPacket[]>(`
       SELECT 
           cd.status as compliance_status, 
           cr.regulation_name, 
-          cr.description
+          cr.description,
+          cd.notes
       FROM Compliance_Detail cd
       JOIN Compliance_Regulation cr ON cd.regulation_id = cr.regulation_id
       WHERE cd.product_id = ?
@@ -107,7 +144,7 @@ router.post('/product', async (req: Request, res: Response) => {
       success: true, 
       data: { 
         productId, 
-        message: 'Product created successfully',
+        message: 'Product created successfully and compliance dynamically evaluated via Triggers.',
         compliance_checks: complianceChecks
       } 
     })
@@ -167,7 +204,7 @@ router.get('/sales', async (_req: Request, res: Response) => {
 
 /**
  * 5. GET /api/compliance
- * Fetch compliance details by joining Product, Compliance_Detail, and Compliance_Regulation.
+ * Fetch compliance details by joining Product, Compliance_Detail, Compliance_Regulation, and Compliance_Rule.
  */
 router.get('/compliance', async (_req: Request, res: Response) => {
   try {
@@ -177,12 +214,15 @@ router.get('/compliance', async (_req: Request, res: Response) => {
           cd.compliance_id,
           p.product_name,
           cr.regulation_name,
+          c_rule.rule_name,
           cd.status,
           cd.check_date,
-          cd.notes
+          cd.notes as rule_violated,
+          c_rule.severity
       FROM Compliance_Detail cd
       JOIN Product p ON cd.product_id = p.product_id
       JOIN Compliance_Regulation cr ON cd.regulation_id = cr.regulation_id
+      LEFT JOIN Compliance_Rule c_rule ON cd.rule_id = c_rule.rule_id
       ORDER BY cd.check_date DESC
     `)
     return res.json({ success: true, data: rows })
@@ -205,6 +245,25 @@ router.post('/sale', async (req: Request, res: Response) => {
 
     if (!userId || !regionId || !totalAmount || totalAmount <= 0 || !items || !Array.isArray(items) || items.length === 0) {
       return res.status(400).json({ success: false, error: 'Invalid sale data provided.' })
+    }
+
+    // ENFORCE COMPLIANCE: Only compliant products allowed
+    for (const item of items) {
+      const [issues] = await pool.query<mysql.RowDataPacket[]>(
+        `SELECT status 
+         FROM Compliance_Detail 
+         WHERE product_id = ? AND status IN ('NON_COMPLIANT', 'PENDING')`,
+        [item.productId]
+      );
+      
+      if (issues.length > 0) {
+        const hasNonCompliant = issues.some((i: any) => i.status === 'NON_COMPLIANT');
+        if (hasNonCompliant) {
+          return res.status(403).json({ success: false, error: 'Product is strictly NON_COMPLIANT and cannot be sold.' });
+        } else {
+          return res.status(403).json({ success: false, error: 'Warning: Product compliance is PENDING. Transaction blocked until approved.' });
+        }
+      }
     }
 
     await connection.beginTransaction()
@@ -296,6 +355,71 @@ router.post('/test-transaction', async (_req: Request, res: Response) => {
     return res.status(500).json({ success: false, error: 'Transaction failed and fully rolled back.' })
   } finally {
     connection.release()
+  }
+})
+
+/**
+ * 8. GET /api/analytics
+ * Fetch dashboard analytics using Aggregation and GROUP BY.
+ */
+router.get('/analytics', async (_req: Request, res: Response) => {
+  try {
+    const pool = getDb()
+    
+    // Total Products
+    const [prodResult] = await pool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) as totalProducts FROM Product')
+    const totalProducts = prodResult[0]?.totalProducts || 0
+    
+    // Total Sales
+    const [salesResult] = await pool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) as totalSales FROM Sale')
+    const totalSales = salesResult[0]?.totalSales || 0
+
+    // Compliance Aggregation using GROUP BY
+    const [complianceRows] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT status, COUNT(*) as count 
+      FROM Compliance_Detail 
+      GROUP BY status
+    `)
+    
+    let compliant = 0
+    let nonCompliant = 0
+    let pending = 0
+    
+    for (const row of complianceRows) {
+      if (row.status === 'COMPLIANT') compliant = row.count
+      if (row.status === 'NON_COMPLIANT') nonCompliant = row.count
+      if (row.status === 'PENDING') pending = row.count
+    }
+    
+    const totalEvaluations = compliant + nonCompliant + pending
+    const compliancePercentage = totalEvaluations > 0 
+      ? ((compliant / totalEvaluations) * 100).toFixed(1) 
+      : 0
+
+    // Sales over time using GROUP BY DATE
+    const [salesTimeRows] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT DATE(sale_date) as date, SUM(total_amount) as amount 
+      FROM Sale 
+      GROUP BY DATE(sale_date) 
+      ORDER BY date ASC
+      LIMIT 14
+    `)
+
+    return res.json({ 
+      success: true, 
+      data: {
+        totalProducts,
+        totalSales,
+        compliant,
+        nonCompliant,
+        pending,
+        compliancePercentage,
+        salesOverTime: salesTimeRows
+      }
+    })
+  } catch (error: unknown) {
+    console.error('[API] Error fetching analytics:', error)
+    return res.status(500).json({ success: false, error: 'Internal Server Error' })
   }
 })
 

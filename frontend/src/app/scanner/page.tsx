@@ -79,7 +79,7 @@ export default function ScannerPage() {
 
               <div className="grid md:grid-cols-3 gap-8">
                 <div className="md:col-span-2 space-y-6">
-                  <Card className="glass-dark border-primary/20">
+                  <Card className="bg-card shadow-lg border-primary/20">
                     <CardHeader>
                       <CardTitle>Product Spec</CardTitle>
                       <CardDescription>Target inputs for Feature Extraction agent.</CardDescription>
@@ -108,7 +108,7 @@ export default function ScannerPage() {
                 </div>
 
                 <div className="space-y-6">
-                  <Card className="glass-dark border-primary/20">
+                  <Card className="bg-card shadow-lg border-primary/20">
                     <CardHeader>
                       <CardTitle>Jurisdictional Targets</CardTitle>
                     </CardHeader>
@@ -301,7 +301,7 @@ function AnalysisProcess({ payload, onComplete }: { payload: { productName: stri
         <p className="text-muted-foreground transition-all">Orchestration Progress: {progress}% Complete</p>
       </div>
 
-      <Card className="glass-dark border border-border bg-black/60 shadow-2xl font-mono text-xs sm:text-sm h-96 overflow-hidden flex flex-col">
+      <Card className="bg-card shadow-lg border border-border bg-card shadow-2xl font-mono text-xs sm:text-sm h-96 overflow-hidden flex flex-col">
         <CardHeader className="bg-muted/30 border-b py-3 flex flex-row items-center gap-2">
           <div className="w-3 h-3 rounded-full bg-rose-500 animate-pulse" />
           <div className="w-3 h-3 rounded-full bg-yellow-500" />
@@ -391,7 +391,7 @@ function FinalReport({ report, onReviewHistory }: { report: ComplianceReport, on
       </div>
 
       <div className="grid md:grid-cols-4 gap-6">
-        <Card className="glass-dark bg-secondary/5 relative overflow-hidden" style={{ borderColor: riskColor + '40' }}>
+        <Card className="bg-card shadow-lg bg-card relative overflow-hidden" style={{ borderColor: riskColor + '40' }}>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium flex items-center gap-2" style={{ color: riskColor }}>
               <Activity className="w-4 h-4"/> Telemetric Compliance Status
@@ -410,7 +410,7 @@ function FinalReport({ report, onReviewHistory }: { report: ComplianceReport, on
           </div>
         </Card>
 
-        <Card className="glass-dark border-border p-4 flex flex-col items-center justify-center relative">
+        <Card className="bg-card shadow-lg border-border p-4 flex flex-col items-center justify-center relative">
            <div className="text-center w-full z-10 space-y-1">
               <span className="text-5xl font-extrabold text-blue-500">{report.confidenceScore}%</span>
               <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold">Agent Agreement Confidence</p>
@@ -420,7 +420,7 @@ function FinalReport({ report, onReviewHistory }: { report: ComplianceReport, on
            </div>
         </Card>
 
-        <Card className="glass-dark items-center justify-center flex flex-col p-4">
+        <Card className="bg-card shadow-lg items-center justify-center flex flex-col p-4">
           <div className="h-40 w-full relative">
             <ResponsiveContainer width="100%" height="100%">
               <RadarChart cx="50%" cy="50%" outerRadius="80%" data={radarData}>
@@ -433,8 +433,8 @@ function FinalReport({ report, onReviewHistory }: { report: ComplianceReport, on
           <p className="text-xs text-muted-foreground mt-2 text-center">Vectorized Concept Risk</p>
         </Card>
 
-        <Card className="glass-dark items-center justify-center flex flex-col p-4 relative group">
-          <Button variant="ghost" size="icon" onClick={onReviewHistory} className="absolute top-2 right-2 text-muted-foreground hover:text-white">
+        <Card className="bg-card shadow-lg items-center justify-center flex flex-col p-4 relative group">
+          <Button variant="ghost" size="icon" onClick={onReviewHistory} className="absolute top-2 right-2 text-muted-foreground hover:text-foreground">
             <Clock className="w-4 h-4" />
           </Button>
           <div className="h-32 w-full mt-4">
@@ -463,7 +463,7 @@ function FinalReport({ report, onReviewHistory }: { report: ComplianceReport, on
         
         <TabsContent value="issues" active={true} className="space-y-4">
           {report.violations.length === 0 ? (
-            <Card className="glass-dark text-center py-12 text-emerald-500">
+            <Card className="bg-card shadow-lg text-center py-12 text-emerald-500">
                <CheckCircle2 className="w-16 h-16 mx-auto mb-4" />
                <h3 className="text-2xl font-bold">No Violations Found</h3>
                <p className="text-emerald-500/80">Your product successfully passes all specified retrieval laws.</p>
@@ -490,8 +490,8 @@ function IssueCard({ violation }: { violation: ComplianceViolation }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-muted-foreground text-sm font-medium leading-relaxed bg-black/20 p-4 rounded-xl border border-white/5">{violation.explanation}</p>
-        <div className="bg-black/30 p-4 rounded-xl border border-white/5">
+        <p className="text-muted-foreground text-sm font-medium leading-relaxed bg-muted/50 p-4 rounded-xl border border-border">{violation.explanation}</p>
+        <div className="bg-muted p-4 rounded-xl border border-border">
           <div className="flex items-center gap-2 mb-3 text-primary font-bold text-xs uppercase tracking-wider">
             <Scale className="w-4 h-4" /> Evaluator Evidence Map (Explainable AI Link)
           </div>

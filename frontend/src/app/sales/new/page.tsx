@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { ShoppingCart, ArrowLeft, Loader2, CheckCircle2, XCircle, Calculator, AlertTriangle, ShieldCheck, ShieldAlert, Package, DollarSign, Clock } from "lucide-react"
+import { ShoppingCart, ArrowLeft, Loader2, CheckCircle2, XCircle, AlertTriangle, ShieldCheck, ShieldAlert, Package, Clock, Zap, Scale } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -24,16 +24,19 @@ export default function CreateSalePage() {
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
 
+  const [complianceRecords, setComplianceRecords] = useState<any[]>([])
+
   useEffect(() => {
-    fetch('/api/products')
-      .then(r => r.json())
-      .then(data => {
-        if (data.success) {
-          setProducts(data.data)
-          if (data.data.length > 0) setProductId(data.data[0].product_id.toString())
-        }
-      })
-      .catch(console.error)
+    Promise.all([
+      fetch('/api/products').then(r => r.json()),
+      fetch('/api/compliance').then(r => r.json())
+    ]).then(([pData, cData]) => {
+      if (pData.success) {
+        setProducts(pData.data)
+        if (pData.data.length > 0) setProductId(pData.data[0].product_id.toString())
+      }
+      if (cData.success) setComplianceRecords(cData.data)
+    }).catch(console.error)
       .finally(() => setLoading(false))
   }, [])
 
@@ -42,20 +45,26 @@ export default function CreateSalePage() {
   const qty = parseInt(quantity) || 0
   const totalAmount = unitPrice * qty
 
-  const getDerivedStatus = (statusString: string) => {
-    if (!statusString) return 'UNKNOWN'
-    if (statusString.includes('NON_COMPLIANT')) return 'NON_COMPLIANT'
-    if (statusString.includes('PENDING')) return 'PENDING'
+  const getDerivedStatus = (s: string | null) => {
+    if (!s) return 'COMPLIANT'
+    if (s.includes('NON_COMPLIANT')) return 'NON_COMPLIANT'
+    if (s.includes('PENDING')) return 'PENDING'
     return 'COMPLIANT'
   }
 
-  const selectedStatus = selectedProduct ? getDerivedStatus(selectedProduct.compliance_status) : 'UNKNOWN'
-  const isNonCompliant = selectedStatus === 'NON_COMPLIANT'
-  const isPending = selectedStatus === 'PENDING'
+  const selectedCompliance = complianceRecords.filter(c => c.product_id.toString() === productId && c.status === 'NON_COMPLIANT')
+  const criticalViolations = selectedCompliance.filter(c => c.severity === 'CRITICAL')
+  const highViolations = selectedCompliance.filter(c => c.severity === 'HIGH')
+  const hasCriticalViolations = criticalViolations.length > 0
+  const hasHighViolations = highViolations.length > 0
+
+  const status = getDerivedStatus(selectedProduct?.compliance_status)
+  const isNonCompliant = status === 'NON_COMPLIANT'
+  const isPending = status === 'PENDING'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!productId || qty <= 0 || isNonCompliant) return
+    if (!productId || qty <= 0 || hasCriticalViolations) return
 
     setIsSubmitting(true)
     setSuccessMsg('')
@@ -92,7 +101,7 @@ export default function CreateSalePage() {
   if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
 
   return (
-    <div className="container mx-auto max-w-5xl space-y-6">
+    <div className="container mx-auto max-w-7xl space-y-6">
       {/* HEADER */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -109,8 +118,8 @@ export default function CreateSalePage() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* MAIN FORM */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+        {/* LEFT: FORM (2 cols) */}
         <Card className="lg:col-span-2 bg-card shadow-sm border-border overflow-hidden">
           <CardHeader className="bg-muted/10 border-b p-6">
             <CardTitle className="text-lg flex items-center gap-2">
@@ -136,23 +145,38 @@ export default function CreateSalePage() {
                 </select>
               </div>
 
-              {/* COMPLIANCE BANNER */}
-              {isNonCompliant && (
-                <div className="p-4 bg-red-50 border border-red-200 rounded-lg flex items-start gap-3 text-red-700">
-                  <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
+              {/* COMPLIANCE DECISION BANNER */}
+              {hasCriticalViolations && (
+                <div className="p-4 bg-red-50 border border-red-200 rounded-xl flex items-start gap-3 text-red-700">
+                  <ShieldAlert className="w-5 h-5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-bold">⛔ Compliance Blockage — Transaction Prohibited</p>
-                    <p className="text-sm mt-1">This product has been flagged as <strong>NON_COMPLIANT</strong> by the DBMS rule engine. The sale is blocked until all regulatory violations are resolved.</p>
+                    <p className="font-bold text-sm">Sale Blocked — CRITICAL regulatory violation</p>
+                    <p className="text-xs mt-1 text-red-600">This product cannot be sold until the following issues are resolved:</p>
+                    <ul className="list-disc ml-5 mt-2 text-xs font-semibold space-y-0.5">
+                      {criticalViolations.map((v, i) => (
+                        <li key={i}>{v.regulation_name} — {v.rule_violated}</li>
+                      ))}
+                    </ul>
                   </div>
                 </div>
               )}
 
-              {isPending && (
-                <div className="p-4 bg-amber-50 border border-amber-200 rounded-lg flex items-start gap-3 text-amber-700">
-                  <Clock className="w-5 h-5 mt-0.5 shrink-0" />
+              {!hasCriticalViolations && hasHighViolations && (
+                <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-amber-700">
+                  <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
                   <div>
-                    <p className="font-bold">⚠️ Compliance Under Review</p>
-                    <p className="text-sm mt-1">This product has <strong>PENDING</strong> compliance evaluations. The backend may block the transaction.</p>
+                    <p className="font-bold text-sm">Compliance Warning — HIGH severity</p>
+                    <p className="text-xs mt-1">This product has HIGH-severity violations. You may proceed, but review is recommended.</p>
+                  </div>
+                </div>
+              )}
+
+              {selectedCompliance.length > 0 && !hasCriticalViolations && !hasHighViolations && (
+                <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-amber-700">
+                  <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
+                  <div>
+                    <p className="font-bold text-sm">Low-severity compliance notes</p>
+                    <p className="text-xs mt-1">Minor compliance issues exist. Sale is permitted.</p>
                   </div>
                 </div>
               )}
@@ -161,18 +185,14 @@ export default function CreateSalePage() {
               <div className="space-y-2">
                 <Label htmlFor="quantity" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Quantity</Label>
                 <Input
-                  id="quantity"
-                  type="number"
-                  min="1"
-                  value={quantity}
-                  onChange={e => setQuantity(e.target.value)}
-                  required
-                  className="h-11 shadow-sm"
+                  id="quantity" type="number" min="1"
+                  value={quantity} onChange={e => setQuantity(e.target.value)}
+                  required className="h-11 shadow-sm"
                 />
               </div>
 
               {/* PRICE CALCULATOR */}
-              <div className="p-6 bg-gradient-to-br from-muted/40 to-muted/20 border border-border rounded-xl">
+              <div className="p-5 bg-gradient-to-br from-muted/40 to-muted/20 border border-border rounded-xl">
                 <div className="grid grid-cols-3 gap-4 text-center">
                   <div>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Unit Price</p>
@@ -192,15 +212,15 @@ export default function CreateSalePage() {
               {/* SUBMIT */}
               <Button
                 type="submit"
-                disabled={isSubmitting || isNonCompliant || qty <= 0}
-                className={`w-full text-base h-12 shadow-sm ${isNonCompliant ? 'bg-red-100 text-red-400 cursor-not-allowed border border-red-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}
+                disabled={isSubmitting || hasCriticalViolations || qty <= 0}
+                className={`w-full text-base h-12 shadow-sm ${hasCriticalViolations ? 'bg-red-100 text-red-400 cursor-not-allowed border border-red-200' : 'bg-emerald-600 hover:bg-emerald-700 text-white'}`}
               >
                 {isSubmitting ? (
                   <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                ) : isNonCompliant ? (
-                  '🚫 Blocked: Non-Compliant Product'
+                ) : hasCriticalViolations ? (
+                  'Blocked — CRITICAL Violation'
                 ) : (
-                  '✓ Confirm & Process Sale'
+                  'Confirm & Process Sale'
                 )}
               </Button>
 
@@ -226,60 +246,150 @@ export default function CreateSalePage() {
           </CardContent>
         </Card>
 
-        {/* PRODUCT PREVIEW SIDEBAR */}
-        <div className="space-y-6">
+        {/* RIGHT: COMPLIANCE PANEL (3 cols) */}
+        <div className="lg:col-span-3 space-y-6">
+          {/* PRODUCT INFO */}
           <Card className="bg-card shadow-sm border-border overflow-hidden">
             <CardHeader className="bg-muted/10 border-b p-5">
-              <CardTitle className="text-sm">Product Preview</CardTitle>
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Package className="w-4 h-4 text-primary" /> Product Details
+              </CardTitle>
             </CardHeader>
-            <CardContent className="p-5 space-y-4">
+            <CardContent className="p-5">
               {selectedProduct ? (
-                <>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Name</p>
-                    <p className="text-lg font-bold text-foreground mt-0.5">{selectedProduct.product_name}</p>
+                    <p className="text-sm font-bold text-foreground mt-0.5">{selectedProduct.product_name}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Description</p>
-                    <p className="text-sm text-foreground mt-0.5">{selectedProduct.description || 'No description'}</p>
-                  </div>
-                  <div>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Price</p>
-                    <p className="text-lg font-bold text-primary mt-0.5">${unitPrice.toFixed(2)}</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Category</p>
+                    <p className="text-sm text-foreground mt-0.5">{selectedProduct.category || 'N/A'}</p>
                   </div>
                   <div>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Region</p>
                     <p className="text-sm text-foreground mt-0.5">{selectedProduct.applicable_regions || 'Global'}</p>
                   </div>
                   <div>
-                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1.5">Compliance Status</p>
+                    <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Status</p>
                     {isNonCompliant ? (
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200">
-                        <ShieldAlert className="w-4 h-4 text-red-500" />
-                        <span className="text-xs font-bold text-red-700 uppercase">Restricted</span>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-red-500/10 text-red-500 border border-red-500/20 rounded-full text-[10px] uppercase font-bold">
+                        <ShieldAlert className="w-3 h-3" /> Restricted
                       </div>
                     ) : isPending ? (
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200">
-                        <Clock className="w-4 h-4 text-amber-500" />
-                        <span className="text-xs font-bold text-amber-700 uppercase">Under Review</span>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-full text-[10px] uppercase font-bold">
+                        <Clock className="w-3 h-3" /> Under Review
                       </div>
                     ) : (
-                      <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200">
-                        <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                        <span className="text-xs font-bold text-emerald-700 uppercase">Authorized</span>
+                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded-full text-[10px] uppercase font-bold">
+                        <ShieldCheck className="w-3 h-3" /> Authorized
                       </div>
                     )}
                   </div>
-                </>
+                </div>
               ) : (
-                <p className="text-center text-muted-foreground py-8 text-sm">Select a product</p>
+                <p className="text-center text-muted-foreground py-4 text-sm">Select a product to view details</p>
               )}
             </CardContent>
           </Card>
 
-          <div className="text-center text-[10px] text-muted-foreground uppercase tracking-widest font-semibold py-2">
-            DBMS-Enforced Compliance Gate
-          </div>
+          {/* COMPLIANCE BREAKDOWN */}
+          <Card className="bg-card shadow-sm border-border overflow-hidden">
+            <CardHeader className="bg-muted/10 border-b p-5">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Scale className="w-4 h-4 text-primary" /> Compliance Breakdown
+                {selectedCompliance.length > 0 && (
+                  <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 border border-red-500/20">
+                    {selectedCompliance.length} violation{selectedCompliance.length !== 1 ? 's' : ''}
+                  </span>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-5">
+              {selectedCompliance.length > 0 ? (
+                <div className="space-y-4">
+                  {selectedCompliance.map((c, idx) => (
+                    <div key={idx} className={`p-4 rounded-xl border ${c.severity === 'CRITICAL' ? 'border-red-500/30 bg-red-500/5' : c.severity === 'HIGH' ? 'border-orange-500/30 bg-orange-500/5' : 'border-amber-500/30 bg-amber-500/5'}`}>
+                      <div className="flex items-center justify-between mb-3">
+                        <span className="font-bold text-sm text-foreground">{c.regulation_name}</span>
+                        <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                          c.severity === 'CRITICAL' ? 'bg-red-500/10 text-red-600 border border-red-500/20' :
+                          c.severity === 'HIGH' ? 'bg-orange-500/10 text-orange-600 border border-orange-500/20' :
+                          'bg-amber-500/10 text-amber-600 border border-amber-500/20'
+                        }`}>{c.severity}</span>
+                      </div>
+
+                      {/* Analyst / Critic / Judge */}
+                      <div className="space-y-2">
+                        {c.analyst_findings && (
+                          <div className="p-2.5 bg-blue-500/5 border border-blue-500/15 rounded-lg">
+                            <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Analyst</span>
+                            <p className="text-xs text-foreground mt-0.5">{c.analyst_findings}</p>
+                          </div>
+                        )}
+                        {c.critic_validation && (
+                          <div className="p-2.5 bg-amber-500/5 border border-amber-500/15 rounded-lg">
+                            <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">Critic</span>
+                            <p className="text-xs text-foreground mt-0.5">{c.critic_validation}</p>
+                          </div>
+                        )}
+                        {c.judge_verdict && (
+                          <div className="p-2.5 bg-red-500/5 border border-red-500/15 rounded-lg">
+                            <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider">Judge Verdict</span>
+                            <p className="text-xs text-foreground mt-0.5 font-medium">{c.judge_verdict}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      {c.engineering_fix && (
+                        <div className="mt-2 p-2.5 bg-emerald-500/5 border border-emerald-500/15 rounded-lg">
+                          <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Fix Required</span>
+                          <p className="text-xs text-emerald-700 mt-0.5 font-mono">{c.engineering_fix}</p>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8">
+                  <ShieldCheck className="w-10 h-10 mx-auto mb-3 text-emerald-400" />
+                  <p className="font-bold text-emerald-600 text-sm">No Compliance Issues</p>
+                  <p className="text-xs text-muted-foreground mt-1">This product is cleared for sale across all applicable regulations.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* DECISION SUMMARY */}
+          <Card className={`shadow-sm border-2 overflow-hidden ${
+            hasCriticalViolations ? 'border-red-500/30 bg-red-500/5' :
+            hasHighViolations ? 'border-amber-500/30 bg-amber-500/5' :
+            'border-emerald-500/30 bg-emerald-500/5'
+          }`}>
+            <CardContent className="p-5">
+              <div className="flex items-center gap-4">
+                <div className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 ${
+                  hasCriticalViolations ? 'bg-red-500/10' : hasHighViolations ? 'bg-amber-500/10' : 'bg-emerald-500/10'
+                }`}>
+                  {hasCriticalViolations ? <ShieldAlert className="w-6 h-6 text-red-500" /> :
+                   hasHighViolations ? <AlertTriangle className="w-6 h-6 text-amber-500" /> :
+                   <ShieldCheck className="w-6 h-6 text-emerald-500" />}
+                </div>
+                <div>
+                  <p className={`font-black text-base ${hasCriticalViolations ? 'text-red-600' : hasHighViolations ? 'text-amber-600' : 'text-emerald-600'}`}>
+                    {hasCriticalViolations ? 'SALE BLOCKED' : hasHighViolations ? 'PROCEED WITH CAUTION' : 'SALE AUTHORIZED'}
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {hasCriticalViolations
+                      ? `Blocked due to ${criticalViolations.length} CRITICAL violation(s): ${criticalViolations.map(v => v.regulation_name).join(', ')}`
+                      : hasHighViolations
+                      ? `${highViolations.length} HIGH-severity warning(s) detected. Review recommended before processing.`
+                      : 'All compliance checks passed. Transaction is authorized.'}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </div>

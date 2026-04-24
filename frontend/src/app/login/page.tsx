@@ -83,10 +83,7 @@ export default function LoginPage() {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between ml-1">
-                <Label htmlFor="password" className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em]">Secret Key</Label>
-                <button type="button" className="text-[10px] font-bold text-primary hover:underline uppercase tracking-widest">Forgot?</button>
-              </div>
+              <Label htmlFor="password" className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] ml-1">Password</Label>
               <div className="relative group">
                 <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 group-focus-within:text-primary transition-colors" />
                 <Input 
@@ -116,14 +113,14 @@ export default function LoginPage() {
 
           <div className="mt-8 pt-8 border-t border-white/5 text-center">
             <p className="text-slate-500 text-xs font-medium">
-              Protected by hardware-accelerated MySQL encryption
+              Protected by enterprise-grade encryption
             </p>
           </div>
         </div>
 
         <div className="mt-8 flex items-center justify-center gap-6">
           <div className="text-[10px] font-bold text-slate-600 uppercase tracking-widest flex items-center gap-2">
-            <div className="w-1 h-1 bg-emerald-500 rounded-full animate-pulse" /> SQL Engine Active
+            <div className="w-1 h-1 bg-emerald-500 rounded-full animate-pulse" /> Core Systems Online
           </div>
           <div className="text-[10px] font-bold text-slate-600 uppercase tracking-widest flex items-center gap-2">
              Compliance v4.2.0

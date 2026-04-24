@@ -10,7 +10,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 TRUNCATE TABLE Audit_Log;
 TRUNCATE TABLE Compliance_Detail;
 TRUNCATE TABLE Compliance_Rule;
-TRUNCATE TABLE Compliance_Regulation;
+TRUNCATE TABLE Legal_Knowledge;
 TRUNCATE TABLE Sale_Product;
 TRUNCATE TABLE Sale;
 TRUNCATE TABLE Product;
@@ -45,74 +45,76 @@ INSERT INTO General_User (general_user_id, company_name) VALUES
 (4, 'Fresh Foods India'),
 (5, 'CloudApps Europe');
 
--- ========== 3. REGULATIONS & RULES ==========
-INSERT INTO Compliance_Regulation (regulation_id, regulation_name, description, region_id) VALUES
-(1, 'FSSAI Standards', 'Food safety and standards authority regulations for India.', 1),
-(2, 'FDA Approval', 'Federal Drug Administration health equipment standards.', 2),
-(3, 'CE Marking', 'Conformité Européenne appliance safety requirements.', 3),
-(4, 'GDPR Privacy Law', 'General Data Protection Regulation for software.', 3),
-(5, 'BIS Certification', 'Bureau of Indian Standards for electronics.', 1),
-(6, 'ASEAN Trade Policy', 'Southeast Asia consumer product import rules.', 4),
-(7, 'GCC Product Safety', 'Gulf Cooperation Council product safety compliance.', 5);
+-- ========== 3. LEGAL KNOWLEDGE & RULES ==========
+INSERT INTO Legal_Knowledge 
+(law_id, law_name, region, article, topic, requirement, violation_conditions, severity, engineering_fix, citation) 
+VALUES
+(1, 'GDPR', 'Europe', 'Article 6', 'Data Privacy', 'User consent required before processing personal data.', '{"condition": "stores_personal_data == true && has_user_consent == false"}', 'CRITICAL', 'Implement a mandatory consent checkbox on the product interface and store consent logs.', '"Processing shall be lawful only if the data subject has given consent."'),
+(2, 'EU AI Act', 'Europe', 'Title III', 'AI Systems', 'High-risk AI systems must have human oversight and avoid automated decision making without consent.', '{"condition": "uses_ai_decision_making == true && has_user_consent == false"}', 'CRITICAL', 'Add a clear disclosure about AI usage and obtain explicit user consent before enabling AI features.', '"High-risk AI systems shall be designed and developed in such a way to ensure that their operation is sufficiently transparent."'),
+(3, 'DPDP Act', 'India', 'Section 5', 'Data Protection', 'Notice and consent needed for digital personal data processing.', '{"condition": "stores_personal_data == true && has_user_consent == false"}', 'CRITICAL', 'Update privacy policy to DPDP standards and add a verifiable consent mechanism.', '"A Data Fiduciary may process personal data of a Data Principal only in accordance with the provisions of this Act."'),
+(4, 'CCPA', 'USA', 'Section 1798.120', 'Consumer Privacy', 'Must allow users to opt-out of behavioral tracking and data sharing.', '{"condition": "tracks_user_behavior == true && has_user_consent == false"}', 'HIGH', 'Implement a "Do Not Sell My Personal Information" link and respect global opt-out signals.', '"A consumer shall have the right, at any time, to direct a business that sells personal information about the consumer to third parties not to sell the consumer’s personal information."'),
+(5, 'IT Act', 'India', 'Section 43A', 'Data Security', 'Reasonable security practices required for sensitive data.', '{"condition": "uses_biometrics == true && has_privacy_policy == false"}', 'CRITICAL', 'Publish a comprehensive privacy policy detailing biometric data handling and retention.', '"Where a body corporate, possessing, dealing or handling any sensitive personal data or information in a computer resource which it owns, controls or operates, is negligent in implementing and maintaining reasonable security practices."'),
+(6, 'Global Tracking Law', 'Europe', 'Article 5', 'ePrivacy', 'Cannot track behavior and share with 3rd parties without consent.', '{"condition": "tracks_user_behavior == true && shared_with_third_parties == true && has_user_consent == false"}', 'HIGH', 'Disable third-party tracking scripts until active consent is received.', '"The storing of information, or the gaining of access to information already stored, in the terminal equipment of a subscriber or user is only allowed on condition that the subscriber or user concerned has given his or her consent."');
 
-INSERT INTO Compliance_Rule (regulation_id, rule_name, condition_type, condition_value, severity, description) VALUES
-(1, 'Requires Expiry Date', 'category', 'Food', 'HIGH', 'Food items must have an expiry date.'),
-(2, 'Medical Device Review', 'category', 'Healthcare', 'CRITICAL', 'Healthcare products require FDA lab review.'),
-(3, 'Price Dumping Limit', 'price_limit', '100.00', 'MEDIUM', 'Appliances over €100 face extra tariff checks.'),
-(4, 'Data Consent Requirement', 'category', 'Software', 'CRITICAL', 'Software storing personal data must capture user consent.'),
-(5, 'BIS Quality Mark', 'category', 'Electronics', 'HIGH', 'Electronics sold in India must have BIS mark.'),
-(6, 'ASEAN Label Compliance', 'category', 'Food', 'MEDIUM', 'Packaged food must have dual-language labels in SEA.'),
-(7, 'GCC Import Certificate', 'category', 'Healthcare', 'HIGH', 'Healthcare imports require GCC certificate of conformity.');
+INSERT INTO Compliance_Rule 
+(rule_id, law_id, condition_expression, severity, description) 
+VALUES
+(1, 1, 'stores_personal_data === true && has_user_consent === false', 'CRITICAL', 'Flags products storing personal data without consent under GDPR.'),
+(2, 2, 'uses_ai_decision_making === true && has_user_consent === false', 'CRITICAL', 'Flags AI decision-making tools without consent under EU AI Act.'),
+(3, 3, 'stores_personal_data === true && has_user_consent === false', 'CRITICAL', 'Flags products storing personal data without consent under DPDP Act.'),
+(4, 4, 'tracks_user_behavior === true && has_user_consent === false', 'HIGH', 'Flags tracking without consent under CCPA.'),
+(5, 5, 'uses_biometrics === true && has_privacy_policy === false', 'CRITICAL', 'Flags biometric usage without a privacy policy under IT Act.'),
+(6, 6, 'tracks_user_behavior === true && shared_with_third_parties === true && has_user_consent === false', 'HIGH', 'Flags third-party tracking without consent under ePrivacy.');
 
 -- ========== 4. PRODUCTS (Trigger auto-evaluates compliance) ==========
 
 -- COMPLIANT: Food with expiry date in India
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(1, 'Spicy Masala Mix', 'Premium packaged food seasoning blend.', 'Food', '2027-12-31', 5.99, 1, TRUE, FALSE, FALSE, TRUE);
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(1, 'Spicy Masala Mix', 'Premium packaged food seasoning blend.', 'Food', '2027-12-31', 5.99, 1, TRUE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
 
--- NON_COMPLIANT: Food WITHOUT expiry date
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(2, 'Unlabeled Snack Bar', 'Mystery food item with no labeling.', 'Food', NULL, 2.50, 1, FALSE, FALSE, FALSE, FALSE);
+-- NON_COMPLIANT: Biometrics without privacy policy in India (IT Act)
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(2, 'FaceUnlock Pro', 'Biometric security system.', 'Software', NULL, 2.50, 1, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE);
 
--- PENDING: Healthcare product
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(3, 'Surgical N95 Masks', 'Medical grade respiratory masks.', 'Healthcare', NULL, 15.50, 2, FALSE, FALSE, FALSE, TRUE);
+-- COMPLIANT: Healthcare product
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(3, 'Surgical N95 Masks', 'Medical grade respiratory masks.', 'Healthcare', NULL, 15.50, 2, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
 
--- NON_COMPLIANT: Appliance over price limit in Europe
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(4, 'Smart Toaster Pro', 'IoT-enabled kitchen appliance with WiFi.', 'Appliance', NULL, 189.99, 3, FALSE, FALSE, FALSE, TRUE);
+-- NON_COMPLIANT: AI without consent in Europe (EU AI Act)
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(4, 'Smart Recruiter AI', 'Automated candidate screening.', 'Software', NULL, 189.99, 3, FALSE, FALSE, FALSE, TRUE, TRUE, FALSE, FALSE, FALSE, TRUE, FALSE, TRUE);
 
 -- COMPLIANT: Software with consent
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(5, 'ComplyAI Platform', 'Enterprise compliance management SaaS.', 'Software', NULL, 499.00, 3, FALSE, TRUE, TRUE, TRUE);
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(5, 'ComplyAI Platform', 'Enterprise compliance management SaaS.', 'Software', NULL, 499.00, 3, FALSE, TRUE, TRUE, TRUE, TRUE, TRUE, FALSE, FALSE, TRUE, FALSE, FALSE);
 
 -- NON_COMPLIANT: Software stores data without consent (GDPR violation)
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(6, 'DataHarvest Tracker', 'Analytics tool that collects browser data.', 'Software', NULL, 0.00, 3, FALSE, FALSE, TRUE, FALSE);
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(6, 'DataHarvest Tracker', 'Analytics tool that collects browser data.', 'Software', NULL, 0.00, 3, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE);
 
--- COMPLIANT: Electronics with BIS mark in India
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(7, 'Quantum Processor X1', 'High-performance compute chip.', 'Electronics', NULL, 299.00, 1, FALSE, FALSE, FALSE, TRUE);
+-- COMPLIANT: Electronics in India
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(7, 'Quantum Processor X1', 'High-performance compute chip.', 'Electronics', NULL, 299.00, 1, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
 
 -- COMPLIANT: Food with expiry in SEA
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(8, 'Thai Coconut Oil', 'Organic cold-pressed cooking oil.', 'Food', '2028-06-15', 12.99, 4, TRUE, FALSE, FALSE, TRUE);
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(8, 'Thai Coconut Oil', 'Organic cold-pressed cooking oil.', 'Food', '2028-06-15', 12.99, 4, TRUE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
 
--- NON_COMPLIANT: Healthcare in Middle East without cert
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(9, 'Portable ECG Monitor', 'Wearable cardiac monitoring device.', 'Healthcare', NULL, 349.00, 5, FALSE, FALSE, FALSE, FALSE);
+-- NON_COMPLIANT: Tracks behavior without consent (CCPA)
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(9, 'GeoAds Network', 'Location-based ad targeting.', 'Software', NULL, 349.00, 2, FALSE, FALSE, TRUE, FALSE, FALSE, TRUE, TRUE, TRUE, TRUE, FALSE, FALSE);
 
--- COMPLIANT: Affordable appliance in Europe (under price limit)
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(10, 'LED Desk Lamp', 'Energy-efficient workspace lamp.', 'Appliance', NULL, 45.00, 3, FALSE, FALSE, FALSE, TRUE);
+-- COMPLIANT: Affordable appliance in Europe
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(10, 'LED Desk Lamp', 'Energy-efficient workspace lamp.', 'Appliance', NULL, 45.00, 3, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
 
--- NON_COMPLIANT: Food in India without expiry
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(11, 'Bulk Rice Pack', 'Unbranded loose grain packaging.', 'Food', NULL, 8.00, 1, FALSE, FALSE, FALSE, FALSE);
+-- NON_COMPLIANT: Data storage without consent in India (DPDP Act)
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(11, 'Bulk SMS Sender', 'Marketing message broadcaster.', 'Software', NULL, 8.00, 1, FALSE, FALSE, TRUE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE, FALSE);
 
 -- COMPLIANT: Software with consent in Europe
-INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy) VALUES
-(12, 'SecureVault VPN', 'Privacy-focused VPN service.', 'Software', NULL, 9.99, 3, FALSE, TRUE, TRUE, TRUE);
+INSERT INTO Product (product_id, product_name, description, category, expiry_date, price, region_id, has_expiry_date, has_user_consent, stores_personal_data, has_return_policy, uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties, collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) VALUES
+(12, 'SecureVault VPN', 'Privacy-focused VPN service.', 'Software', NULL, 9.99, 3, FALSE, TRUE, TRUE, TRUE, FALSE, FALSE, FALSE, FALSE, TRUE, FALSE, FALSE);
 
 -- ========== 5. SALES (Spread across dates for chart data) ==========
 INSERT INTO Sale (sale_id, user_id, total_amount, sale_date, region_id) VALUES

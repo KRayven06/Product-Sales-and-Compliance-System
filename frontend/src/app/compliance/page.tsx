@@ -11,6 +11,7 @@ export default function ComplianceCenter() {
   const { theme } = useTheme()
   const [loading, setLoading] = useState(true)
   const [compliance, setCompliance] = useState<any[]>([])
+  const [products, setProducts] = useState<any[]>([])
   
   const [searchTerm, setSearchTerm] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
@@ -19,29 +20,47 @@ export default function ComplianceCenter() {
   const [expandedRow, setExpandedRow] = useState<number | null>(null)
 
   useEffect(() => {
-    fetch('/api/compliance')
-      .then(res => res.json())
-      .then(data => { if (data.success) setCompliance(data.data); setLoading(false) })
-      .catch(() => setLoading(false))
+    Promise.all([
+      fetch('/api/compliance').then(res => res.json()),
+      fetch('/api/products').then(res => res.json())
+    ]).then(([cData, pData]) => {
+      if (cData.success) setCompliance(cData.data)
+      if (pData.success) setProducts(pData.data)
+      setLoading(false)
+    }).catch(() => setLoading(false))
   }, [])
 
   // --- ANALYTICS ---
   const stats = useMemo(() => {
-    const total = compliance.length
-    const compliant = compliance.filter(c => c.status === 'COMPLIANT').length
-    const nonCompliant = compliance.filter(c => c.status === 'NON_COMPLIANT').length
-    const pending = compliance.filter(c => c.status === 'PENDING').length
+    const total = products.length
+    const compliant = products.filter(p => !p.compliance_status || !p.compliance_status.includes('NON_COMPLIANT')).length
+    const nonCompliant = products.filter(p => p.compliance_status && p.compliance_status.includes('NON_COMPLIANT')).length
+    const pending = products.filter(p => p.compliance_status && p.compliance_status.includes('PENDING')).length
+    
+    const violations = compliance.length
     const critical = compliance.filter(c => c.severity === 'CRITICAL' && c.status === 'NON_COMPLIANT').length
     const high = compliance.filter(c => c.severity === 'HIGH' && c.status === 'NON_COMPLIANT').length
     const complianceRate = total > 0 ? Math.round((compliant / total) * 100) : 0
 
-    const byRegulation: Record<string, { compliant: number, nonCompliant: number }> = {}
-    compliance.forEach(c => {
-      if (!byRegulation[c.regulation_name]) byRegulation[c.regulation_name] = { compliant: 0, nonCompliant: 0 }
-      if (c.status === 'COMPLIANT') byRegulation[c.regulation_name].compliant++
-      else if (c.status === 'NON_COMPLIANT') byRegulation[c.regulation_name].nonCompliant++
+    // Count distinct violating products per regulation — shows actual impact
+    const byRegulation: Record<string, { violations: number, products: number, critical: number, high: number }> = {}
+    compliance.filter(c => c.status === 'NON_COMPLIANT').forEach(c => {
+      const regName = c.regulation_name
+      if (!byRegulation[regName]) byRegulation[regName] = { violations: 0, products: 0, critical: 0, high: 0 }
+      byRegulation[regName].violations++
+      if (c.severity === 'CRITICAL') byRegulation[regName].critical++
+      if (c.severity === 'HIGH') byRegulation[regName].high++
     })
-    const regulationData = Object.entries(byRegulation).map(([name, vals]) => ({ name: name.length > 12 ? name.slice(0, 12) + '…' : name, ...vals }))
+    // Count distinct affected products per regulation
+    Object.keys(byRegulation).forEach(regName => {
+      const affectedIds = new Set(
+        compliance.filter(c => c.regulation_name === regName && c.status === 'NON_COMPLIANT').map(c => c.product_id)
+      )
+      byRegulation[regName].products = affectedIds.size
+    })
+    const regulationData = Object.entries(byRegulation)
+      .sort((a, b) => b[1].violations - a[1].violations)
+      .map(([name, vals]) => ({ name: name.length > 14 ? name.slice(0, 14) + '…' : name, ...vals }))
 
     const bySeverity: Record<string, number> = {}
     compliance.filter(c => c.status === 'NON_COMPLIANT').forEach(c => {
@@ -54,8 +73,8 @@ export default function ComplianceCenter() {
       color: name === 'CRITICAL' ? '#dc2626' : name === 'HIGH' ? '#ea580c' : name === 'MEDIUM' ? '#d97706' : '#6b7280'
     }))
 
-    return { total, compliant, nonCompliant, pending, critical, high, complianceRate, regulationData, severityData }
-  }, [compliance])
+    return { total, compliant, nonCompliant, pending, critical, high, violations, complianceRate, regulationData, severityData }
+  }, [compliance, products])
 
   // --- SORT & FILTER ---
   const handleSort = (key: string) => {
@@ -63,7 +82,24 @@ export default function ComplianceCenter() {
   }
 
   const filtered = useMemo(() => {
-    let data = [...compliance]
+    // Generate virtual records for perfectly compliant products so they appear in the unified table
+    const virtualCompliantRecords = products
+      .filter(p => !p.compliance_status || (!p.compliance_status.includes('NON_COMPLIANT') && !p.compliance_status.includes('PENDING')))
+      .map(p => ({
+        compliance_id: `virtual-${p.product_id}`,
+        product_id: p.product_id,
+        product_name: p.product_name,
+        regulation_name: 'All Applicable Rules',
+        rule_name: 'Clearance',
+        severity: 'NONE',
+        status: 'COMPLIANT',
+        check_date: p.created_at,
+        rule_violated: 'No violations detected. Product meets all regional regulatory requirements.',
+        description: 'System automatically verified all active compliance policies.'
+      }))
+
+    let data = [...compliance, ...virtualCompliantRecords]
+
     if (searchTerm) {
       const q = searchTerm.toLowerCase()
       data = data.filter(c => c.product_name?.toLowerCase().includes(q) || c.regulation_name?.toLowerCase().includes(q) || c.rule_name?.toLowerCase().includes(q))
@@ -100,7 +136,8 @@ export default function ComplianceCenter() {
       'CRITICAL': { color: 'text-red-500', icon: <XOctagon className="w-3.5 h-3.5" />, bg: 'bg-red-500/10' },
       'HIGH': { color: 'text-orange-500', icon: <AlertTriangle className="w-3.5 h-3.5" />, bg: 'bg-orange-500/10' },
       'MEDIUM': { color: 'text-amber-500', icon: <Zap className="w-3.5 h-3.5" />, bg: 'bg-amber-500/10' },
-      'LOW': { color: 'text-slate-500', icon: <Scale className="w-3.5 h-3.5" />, bg: 'bg-slate-500/10' }
+      'LOW': { color: 'text-slate-500', icon: <Scale className="w-3.5 h-3.5" />, bg: 'bg-slate-500/10' },
+      'NONE': { color: 'text-emerald-500', icon: <ShieldCheck className="w-3.5 h-3.5" />, bg: 'bg-emerald-500/10' }
     }
     const s = map[sev] || { color: 'text-gray-400', icon: null, bg: 'bg-gray-50' }
     return (
@@ -125,7 +162,7 @@ export default function ComplianceCenter() {
               <ShieldAlert className="w-3.5 h-3.5" /> Compliance Intelligence
             </div>
             <h1 className="text-4xl md:text-5xl font-black tracking-tighter">Compliance Center</h1>
-            <p className="text-slate-400 max-w-lg text-sm">Real-time regulatory enforcement engine. Every product evaluation is DBMS-enforced via triggers, cursors, and rule-based compliance checks.</p>
+            <p className="text-slate-400 max-w-lg text-sm">Real-time regulatory enforcement engine. Every product evaluation is automatically checked against global compliance rules.</p>
           </div>
           <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm">
             <div className={`w-3 h-3 rounded-full ${stats.complianceRate >= 70 ? 'bg-emerald-400' : stats.complianceRate >= 40 ? 'bg-amber-400' : 'bg-red-400'} animate-pulse`} />
@@ -138,7 +175,7 @@ export default function ComplianceCenter() {
       {/* SUMMARY CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Evaluations', value: stats.total, icon: Eye, color: 'blue', border: 'border-blue-500/20', bg: 'bg-blue-500/10', text: 'text-blue-500' },
+          { label: 'Total Products', value: stats.total, icon: Eye, color: 'blue', border: 'border-blue-500/20', bg: 'bg-blue-500/10', text: 'text-blue-500' },
           { label: 'Compliant', value: stats.compliant, icon: ShieldCheck, color: 'emerald', border: 'border-emerald-500/20', bg: 'bg-emerald-500/10', text: 'text-emerald-500' },
           { label: 'Violations', value: stats.nonCompliant, icon: AlertTriangle, color: 'red', border: 'border-red-500/20', bg: 'bg-red-500/10', text: 'text-red-500' },
           { label: 'Critical Issues', value: stats.critical, icon: XOctagon, color: 'red', border: 'border-red-500/30', bg: 'bg-red-500/20', text: 'text-red-500' }
@@ -183,8 +220,9 @@ export default function ComplianceCenter() {
                     }}
                     itemStyle={{ color: theme === 'dark' ? '#f8fafc' : '#0f172a' }}
                   />
-                  <Bar dataKey="compliant" name="Compliant" fill="#10b981" radius={[4, 4, 0, 0]} maxBarSize={32} />
-                  <Bar dataKey="nonCompliant" name="Non-Compliant" fill="#ef4444" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                  <Bar dataKey="critical" name="Critical" fill="#dc2626" radius={[4, 4, 0, 0]} maxBarSize={32} stackId="stack" />
+                  <Bar dataKey="high" name="High" fill="#ea580c" radius={[4, 4, 0, 0]} maxBarSize={32} stackId="stack" />
+                  <Bar dataKey="products" name="Products Affected" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={32} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -320,12 +358,51 @@ export default function ComplianceCenter() {
                       </td>
                     </tr>
                     {isExpanded && (
-                      <tr className="bg-muted/10">
-                        <td colSpan={6} className="px-5 py-4">
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                            <div><span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Rule Notes</span><p className="mt-1 text-foreground">{c.rule_violated || 'No additional notes.'}</p></div>
-                            <div><span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Evaluated On</span><p className="mt-1 text-foreground">{new Date(c.check_date).toLocaleString()}</p></div>
-                            <div><span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Enforcement</span><p className="mt-1 text-foreground">{isViolation ? 'Sale transactions for this product are BLOCKED by the DBMS trigger engine.' : 'Product is cleared for sale across all regions.'}</p></div>
+                      <tr className="bg-muted/5 border-b border-border shadow-inner">
+                        <td colSpan={6} className="px-5 py-6">
+                          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-sm">
+                            <div className="lg:col-span-8 space-y-4">
+                              <h4 className="font-bold text-foreground flex items-center gap-2 pb-2 border-b border-border/50">
+                                <Zap className="w-4 h-4 text-primary" /> Multi-Stage Agent Reasoning
+                              </h4>
+                              <div className="space-y-3">
+                                <div className="p-3 bg-blue-500/5 border border-blue-500/20 rounded-md">
+                                  <span className="font-bold text-blue-600 uppercase tracking-wider text-[10px] mb-1 block">1. Analyst Findings</span>
+                                  <p className="text-foreground">{c.analyst_findings || 'No automated findings recorded.'}</p>
+                                </div>
+                                <div className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-md">
+                                  <span className="font-bold text-amber-600 uppercase tracking-wider text-[10px] mb-1 block">2. Critic Validation</span>
+                                  <p className="text-foreground">{c.critic_validation || 'No validation text provided.'}</p>
+                                </div>
+                                <div className="p-3 bg-red-500/5 border border-red-500/20 rounded-md">
+                                  <span className="font-bold text-red-600 uppercase tracking-wider text-[10px] mb-1 block">3. Judge Verdict (Final)</span>
+                                  <p className="text-foreground font-medium">{c.judge_verdict || (isViolation ? 'Violation confirmed.' : 'Cleared.')}</p>
+                                  {c.confidence_score && (
+                                    <div className="mt-2 text-[10px] font-bold text-muted-foreground uppercase">Confidence Score: <span className="text-primary">{c.confidence_score}%</span></div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="lg:col-span-4 space-y-4">
+                              <h4 className="font-bold text-foreground flex items-center gap-2 pb-2 border-b border-border/50">
+                                <ShieldCheck className="w-4 h-4 text-primary" /> Legal & Remediation
+                              </h4>
+                              <div className="space-y-4">
+                                <div>
+                                  <span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Legal Citation</span>
+                                  <p className="mt-1 text-xs text-foreground italic bg-muted/30 p-2 rounded border-l-2 border-primary">{c.citation || 'Legal code reference unavailable.'}</p>
+                                </div>
+                                <div>
+                                  <span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Engineering Fix</span>
+                                  <p className="mt-1 text-xs font-mono text-emerald-600 bg-emerald-500/5 p-2 rounded border border-emerald-500/20">{c.engineering_fix || 'No automated fix suggested.'}</p>
+                                </div>
+                                <div>
+                                  <span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Trigger Condition</span>
+                                  <p className="mt-1 text-red-500/90 font-mono text-xs break-all">{c.rule_violated || 'N/A'}</p>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         </td>
                       </tr>

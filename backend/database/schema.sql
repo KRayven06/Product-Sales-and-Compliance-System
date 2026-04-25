@@ -74,6 +74,9 @@ CREATE TABLE Product (
     has_privacy_policy BOOLEAN DEFAULT FALSE,
     uses_biometrics BOOLEAN DEFAULT FALSE,
     automated_decision_making BOOLEAN DEFAULT FALSE,
+    contains_alcohol BOOLEAN DEFAULT FALSE,
+    contains_tobacco BOOLEAN DEFAULT FALSE,
+    extended_compliance_data JSON,
 
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE SET NULL
@@ -106,6 +109,7 @@ CREATE TABLE Legal_Knowledge (
     law_id INT AUTO_INCREMENT PRIMARY KEY,
     law_name VARCHAR(255) NOT NULL,
     region VARCHAR(100) NOT NULL,
+    category VARCHAR(100), -- New: Links law to industry category
     article VARCHAR(100),
     topic VARCHAR(255),
     requirement TEXT,

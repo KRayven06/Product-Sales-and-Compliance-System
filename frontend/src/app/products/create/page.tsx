@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Package, ArrowLeft, ArrowRight, Loader2, CheckCircle2, XCircle, ShieldCheck, ShieldAlert, AlertTriangle, Check, Cpu, BarChart3, UtensilsCrossed, Landmark, FileText } from "lucide-react"
+import { Package, ArrowLeft, Loader2, Check, Cpu, UtensilsCrossed, Landmark, Activity, FileText, AlertTriangle, ShieldCheck, ShieldAlert, XCircle, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -10,53 +10,178 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useToast } from "@/components/ui/toast"
 
-const STEPS = ['Basic Info', 'Category Questions', 'Compliance Attributes', 'Review & Submit']
+const STEPS = ['Basic Info', 'Category Questions', 'Compliance Rules', 'Review & Submit']
 
-const CATEGORY_ICONS: Record<string, any> = { SaaS: Cpu, Data: BarChart3, Food: UtensilsCrossed, Fintech: Landmark }
+const CATEGORY_ICONS: Record<string, any> = { SaaS: Cpu, Food: UtensilsCrossed, Healthcare: Activity, Fintech: Landmark }
 
 const CATEGORIES = [
-  { id: 'SaaS', label: 'SaaS / AI Product', desc: 'Cloud software, AI tools, automation platforms' },
-  { id: 'Data', label: 'Data / Tracking App', desc: 'Analytics, tracking, data collection services' },
-  { id: 'Food', label: 'Food Product', desc: 'Consumables, packaged food, beverages' },
-  { id: 'Fintech', label: 'Fintech Product', desc: 'Payments, banking, financial services' },
+  { id: 'SaaS', label: 'Software / SaaS Product', desc: 'Cloud software, AI tools, automation platforms' },
+  { id: 'Food', label: 'Food & Beverage Product', desc: 'Consumables, packaged food, beverages' },
+  { id: 'Healthcare', label: 'Healthcare / Pharma Product', desc: 'Medical devices, pharma, health apps' },
+  { id: 'Fintech', label: 'Financial / Fintech Product', desc: 'Payments, banking, financial services' },
 ]
+
+// Phase 1: Supported Regions
+const SUPPORTED_REGIONS = ['Europe', 'India', 'USA']
 
 interface Question { id: string; label: string; conditionalOn?: string }
 
+// PHASE 4: Category-based questions (Step 2)
 const CATEGORY_QUESTIONS: Record<string, Question[]> = {
   SaaS: [
-    { id: 'usesAiDecisionMaking', label: 'Does your system make automated decisions?' },
-    { id: 'tracksUserBehavior', label: 'Does it profile users or track behavior?' },
-    { id: 'automatedDecisionMaking', label: 'Is AI used for critical decisions (not just recommendations)?' },
-    { id: 'storesPersonalData', label: 'Does it store personal user data?' },
-    { id: 'hasUserConsent', label: 'Do you collect explicit user consent?', conditionalOn: 'storesPersonalData' },
-    { id: 'hasPrivacyPolicy', label: 'Is a privacy policy published and accessible?', conditionalOn: 'storesPersonalData' },
-    { id: 'sharedWithThirdParties', label: 'Is data shared with third-party services?' },
-  ],
-  Data: [
-    { id: 'storesPersonalData', label: 'Do you collect personal data?' },
-    { id: 'tracksUserBehavior', label: 'Do you track user behavior or browsing patterns?' },
-    { id: 'collectsLocation', label: 'Do you collect location data?' },
-    { id: 'sharedWithThirdParties', label: 'Do you share data with third parties?' },
-    { id: 'hasUserConsent', label: 'Do you collect explicit consent before data collection?', conditionalOn: 'storesPersonalData' },
-    { id: 'hasPrivacyPolicy', label: 'Do you allow users to request data deletion?', conditionalOn: 'storesPersonalData' },
-    { id: 'usesBiometrics', label: 'Do you use biometric identifiers (face, fingerprint)?' },
+    { id: 'collectsPersonalData', label: 'Does your system collect personal data?' },
+    { id: 'tracksUserBehavior', label: 'Does it track user behavior?' },
+    { id: 'usesAiDecisionMaking', label: 'Does it use AI for decision-making?' },
+    { id: 'performsUserProfiling', label: 'Does it perform user profiling?' },
+    { id: 'sharedWithThirdParties', label: 'Is data shared with third parties?' },
+    { id: 'storesDataLongTerm', label: 'Does it store user data long-term?' },
+    { id: 'usesCookiesTracking', label: 'Does it use cookies or tracking tools?' },
+    { id: 'identityLinkedToData', label: 'Is user identity linked to stored data?' },
   ],
   Food: [
     { id: 'hasExpiryDate', label: 'Does the product have an expiry date?' },
-    { id: 'hasReturnPolicy', label: 'Are ingredients clearly listed on packaging?' },
-    { id: 'hasPrivacyPolicy', label: 'Is FSSAI / FDA certification available?' },
+    { id: 'ingredientsListed', label: 'Are ingredients listed?' },
+    { id: 'containsAlcohol', label: 'Does the product contain alcohol?' },
+    { id: 'containsTobacco', label: 'Does the product contain tobacco or nicotine?' },
+    { id: 'packagedOrRaw', label: 'Is it packaged or raw?' },
+    { id: 'includesPreservatives', label: 'Does it include preservatives or additives?' },
+    { id: 'manufacturedOrHandmade', label: 'Is it manufactured or handmade?' },
+    { id: 'soldAcrossRegions', label: 'Is it sold across regions?' },
+  ],
+  Healthcare: [
+    { id: 'regulatoryApprovalAvailable', label: 'Is regulatory approval available?' },
+    { id: 'patientDataProtected', label: 'Is patient data protected?' },
+    { id: 'dataEncrypted', label: 'Is data encrypted?' },
+    { id: 'accessControlsImplemented', label: 'Are access controls implemented?' },
+    { id: 'auditLogsMaintained', label: 'Are audit logs maintained?' },
+    { id: 'isMedicalDevice', label: 'Is it a medical device?' },
+    { id: 'storesMedicalRecords', label: 'Does it store medical records?' },
   ],
   Fintech: [
-    { id: 'storesPersonalData', label: 'Does it process or store financial data?' },
-    { id: 'automatedDecisionMaking', label: 'Does it make automated credit/risk decisions?' },
-    { id: 'hasUserConsent', label: 'Is explicit consent obtained for financial processing?', conditionalOn: 'storesPersonalData' },
-    { id: 'usesBiometrics', label: 'Does it use biometric authentication?' },
-    { id: 'sharedWithThirdParties', label: 'Is financial data shared with third parties?' },
-    { id: 'collectsLocation', label: 'Does it collect transaction location data?' },
-    { id: 'hasPrivacyPolicy', label: 'Is RBI / regulatory compliance documentation available?' },
+    { id: 'processesPayments', label: 'Does it process payments?' },
+    { id: 'storesFinancialData', label: 'Does it store financial data?' },
+    { id: 'linkedToBankAccounts', label: 'Is it linked to bank accounts?' },
+    { id: 'supportsTransactions', label: 'Does it support transactions?' },
+    { id: 'offersLendingInvestments', label: 'Does it offer lending/investments?' },
+    { id: 'handlesCardPaymentInfo', label: 'Does it handle card/payment info?' },
+    { id: 'isCrossBorder', label: 'Is it cross-border?' },
   ],
 }
+
+// PHASE 5: Region + Category specific compliance questions (Step 3)
+const COMPLIANCE_QUESTIONS: Record<string, Record<string, Question[]>> = {
+  Europe: {
+    SaaS: [
+      { id: 'hasUserConsent', label: 'Is explicit user consent collected? (GDPR)' },
+      { id: 'requestDataDeletion', label: 'Can users request data deletion? (GDPR)' },
+      { id: 'hasPrivacyPolicy', label: 'Is privacy policy available? (GDPR)' },
+      { id: 'humanReviewAI', label: 'Is human review available for AI decisions? (AI Act)' },
+      { id: 'usersInformedUsage', label: 'Are users informed about data usage? (GDPR)' },
+    ],
+    Food: [
+      { id: 'allergensLabeled', label: 'Are allergens clearly labeled?' },
+      { id: 'nutritionalValuesProvided', label: 'Are nutritional values provided?' },
+      { id: 'ingredientTraceability', label: 'Is ingredient traceability maintained?' },
+      { id: 'additivesApproved', label: 'Are additives EU-approved?' },
+      { id: 'healthClaimsVerified', label: 'Are health claims verified?' },
+      { id: 'packagingCompliant', label: 'Is packaging compliant with EU standards?' },
+      { id: 'storageInstructionsProvided', label: 'Are storage instructions provided?' },
+      { id: 'efsaCompliance', label: 'Is EFSA compliance ensured?' },
+      { id: 'alcoholPercentageMentioned', label: 'Is alcohol percentage mentioned?', conditionalOn: 'containsAlcohol' },
+      { id: 'ageRestrictionsApplied', label: 'Are age restrictions applied?', conditionalOn: 'containsAlcohol' },
+    ],
+    Healthcare: [
+      { id: 'mdrCompliance', label: 'Is Medical Device Regulation (MDR) compliance ensured?' },
+      { id: 'medicalDeviceCertified', label: 'Are medical device certifications available?' },
+      { id: 'safetyClinicalValidation', label: 'Is safety and clinical validation completed?' },
+      { id: 'hasUserConsent', label: 'Is explicit medical consent obtained under GDPR?' },
+    ],
+    Fintech: [
+      { id: 'psd2Compliance', label: 'Is PSD2 compliance implemented?' },
+      { id: 'strongCustomerAuthentication', label: 'Is Strong Customer Authentication (SCA) used?' },
+      { id: 'transactionsEncrypted', label: 'Are transactions encrypted?' },
+      { id: 'financialDataProtectedGDPR', label: 'Is financial data protected under GDPR?' },
+      { id: 'fraudDetectionImplemented', label: 'Is fraud detection implemented?' },
+      { id: 'auditLogsMaintained', label: 'Are audit logs maintained?' },
+      { id: 'userConsentCollected', label: 'Is user consent collected?' },
+      { id: 'secureApiAccess', label: 'Is secure API access used?' },
+    ]
+  },
+  India: {
+    SaaS: [
+      { id: 'consentBeforeStoring', label: 'Is consent collected before storing data? (DPDP)' },
+      { id: 'withdrawConsent', label: 'Can users withdraw consent? (DPDP)' },
+      { id: 'purposeDefined', label: 'Is purpose clearly defined? (DPDP)' },
+      { id: 'dataRetentionLimited', label: 'Is data retention limited? (DPDP)' },
+      { id: 'grievanceSystem', label: 'Is grievance system available? (DPDP)' },
+    ],
+    Food: [
+      { id: 'fssaiCertification', label: 'Is FSSAI certification available?' },
+      { id: 'allergenDetails', label: 'Are allergen details provided?' },
+      { id: 'storageInstructions', label: 'Are storage instructions mentioned?' },
+      { id: 'manufacturingDate', label: 'Is manufacturing date available?' },
+      { id: 'warningLabels', label: 'Are warning labels present?' },
+    ],
+    Healthcare: [
+      { id: 'cdscoCompliance', label: 'Is CDSCO compliance followed?' },
+      { id: 'medicalProductApproved', label: 'Is medical product approval obtained?' },
+      { id: 'regulatoryCertification', label: 'Are regulatory certifications available?' },
+      { id: 'hasPrivacyPolicy', label: 'Is a medical privacy policy published? (IT Act)' },
+    ],
+    Fintech: [
+      { id: 'kycImplemented', label: 'Is KYC implemented? (RBI)' },
+      { id: 'rbiCompliance', label: 'Is RBI compliance followed?' },
+      { id: 'transactionsEncrypted', label: 'Are transactions encrypted?' },
+      { id: 'fraudDetection', label: 'Is fraud detection present?' },
+      { id: 'logsMaintained', label: 'Are logs maintained?' },
+    ]
+  },
+  USA: {
+    SaaS: [
+      { id: 'optOutDataSelling', label: 'Can users opt out of data selling? (CCPA)' },
+      { id: 'doNotSellOption', label: 'Is "Do Not Sell My Data" option available? (CCPA)' },
+      { id: 'usersInformedUsage', label: 'Are users informed about data usage? (CCPA)' },
+      { id: 'canDeleteData', label: 'Can users delete data? (CCPA)' },
+      { id: 'privacyDisclosuresClear', label: 'Are privacy disclosures clear? (CCPA)' },
+    ],
+    Food: [
+      { id: 'fdaRegistration', label: 'Is FDA registration available?' },
+      { id: 'nutritionLabels', label: 'Are nutrition labels present?' },
+      { id: 'ingredientDisclosures', label: 'Are ingredient disclosures complete?' },
+      { id: 'warningsIncluded', label: 'Are warnings included?' },
+      { id: 'packagingStandards', label: 'Are packaging standards followed?' },
+    ],
+    Healthcare: [
+      { id: 'hipaaCompliance', label: 'Is HIPAA compliance implemented?' },
+      { id: 'dataPrivacyProtection', label: 'Is data privacy protection for health records ensured?' },
+      { id: 'secureStorageAccessControl', label: 'Are secure storage and access controls implemented?' },
+      { id: 'hasPrivacyPolicy', label: 'Is HIPAA documentation available?' },
+    ],
+    Fintech: [
+      { id: 'pciDssCompliance', label: 'Is PCI-DSS compliance followed?' },
+      { id: 'transactionsEncrypted', label: 'Are transactions encrypted?' },
+      { id: 'fraudDetectionEnabled', label: 'Is fraud detection enabled?' },
+      { id: 'authenticationStrong', label: 'Is authentication strong?' },
+      { id: 'logsMaintained', label: 'Are logs maintained?' },
+    ]
+  }
+}
+
+// Fallback
+const FALLBACK_COMPLIANCE: Record<string, Question[]> = {
+  SaaS: [{ id: 'hasUserConsent', label: 'Is explicit consent obtained?' }, { id: 'hasPrivacyPolicy', label: 'Is a privacy policy published?' }],
+  Food: [{ id: 'hasReturnPolicy', label: 'Are ingredients listed?' }],
+  Healthcare: [{ id: 'hasUserConsent', label: 'Is patient consent obtained?' }],
+  Fintech: [{ id: 'hasUserConsent', label: 'Is consent obtained?' }]
+}
+
+// Fields that map to actual DB columns
+const BASE_COLUMNS = [
+  'hasExpiryDate', 'hasUserConsent', 'storesPersonalData', 'hasReturnPolicy',
+  'usesAiDecisionMaking', 'tracksUserBehavior', 'sharedWithThirdParties',
+  'collectsLocation', 'hasPrivacyPolicy', 'usesBiometrics', 'automatedDecisionMaking',
+  'containsAlcohol', 'containsTobacco'
+]
 
 export default function CreateProductPage() {
   const router = useRouter()
@@ -67,6 +192,8 @@ export default function CreateProductPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitResult, setSubmitResult] = useState<any>(null)
   const [errorMsg, setErrorMsg] = useState('')
+  const [coverageStatus, setCoverageStatus] = useState<any>(null)
+  const [isCoverageLoading, setIsCoverageLoading] = useState(false)
 
   // Step 1: Basic Info
   const [name, setName] = useState('')
@@ -74,51 +201,121 @@ export default function CreateProductPage() {
   const [price, setPrice] = useState('99.99')
   const [regionId, setRegionId] = useState('')
 
-  // Step 2 & 3: Dynamic answers
+  // Answers
   const [answers, setAnswers] = useState<Record<string, boolean>>({})
 
   useEffect(() => {
     fetch('/api/regions').then(r => r.json()).then(d => {
       if (d.success) {
-        setRegions(d.data)
-        if (d.data.length > 0) setRegionId(d.data[0].region_id.toString())
+        // Filter regions to only EU, India, USA
+        const filtered = d.data.filter((r: any) => SUPPORTED_REGIONS.includes(r.region_name))
+        setRegions(filtered)
+        if (filtered.length > 0) setRegionId(filtered[0].region_id.toString())
       }
     }).catch(console.error)
   }, [])
 
+  const selectedRegion = regions.find(r => r.region_id.toString() === regionId)
+  const selectedRegionName = selectedRegion?.region_name || ''
+
   const toggleAnswer = (id: string) => setAnswers(prev => ({ ...prev, [id]: !prev[id] }))
 
-  const visibleQuestions = (CATEGORY_QUESTIONS[category] || []).filter(q => {
-    if (!q.conditionalOn) return true
-    return answers[q.conditionalOn] === true
-  })
+  const getVisibleQuestions = (questions: Question[]) => {
+    return questions.filter(q => {
+      if (!q.conditionalOn) return true
+      return answers[q.conditionalOn] === true
+    })
+  }
+
+  const step1Questions = CATEGORY_QUESTIONS[category] || []
+  
+  let step2Questions: Question[] = []
+  if (category) {
+    const regionQuestions = COMPLIANCE_QUESTIONS[selectedRegionName]
+    if (regionQuestions && regionQuestions[category]) {
+      step2Questions = regionQuestions[category]
+    } else {
+      step2Questions = FALLBACK_COMPLIANCE[category] || []
+    }
+  }
+
+  const visibleStep1Questions = getVisibleQuestions(step1Questions)
+  const visibleStep2Questions = getVisibleQuestions(step2Questions)
 
   const canProceed = () => {
     if (step === 0) return name.trim() !== '' && category !== '' && price !== ''
     return true
   }
 
+  const checkCoverage = async () => {
+    if (!category || !regionId) return
+    setIsCoverageLoading(true)
+    try {
+      const res = await fetch(`http://localhost:4000/api/compliance/coverage?category=${category}&regionId=${regionId}`)
+      const d = await res.json()
+      if (d.success) {
+        setCoverageStatus(d)
+        if (d.coverage === 'NO_COVERAGE') {
+          setErrorMsg(d.message)
+          return false
+        }
+      }
+      return true
+    } catch (err) {
+      console.error('Coverage check failed:', err)
+      return true // Proceed anyway if API fails? Or block? User says block if NO_COVERAGE.
+    } finally {
+      setIsCoverageLoading(false)
+    }
+  }
+
+  const nextStep = async () => {
+    setErrorMsg('')
+    if (step === 2) {
+      const ok = await checkCoverage()
+      if (!ok) return
+    }
+    setStep(prev => prev + 1)
+  }
+
+  const prevStep = () => {
+    setErrorMsg('')
+    setStep(s => s - 1)
+  }
+
   const handleSubmit = async () => {
+    // Phase 1: Reject unsupported regions (though UI filters them, backend should be safe)
+    if (!SUPPORTED_REGIONS.includes(selectedRegionName)) {
+      setErrorMsg("Compliance evaluation is currently supported only for EU, India, and USA.")
+      return
+    }
+
     setIsSubmitting(true)
     setErrorMsg('')
+
+    // Separate base columns from extended data
+    const basePayload: any = {}
+    const extendedPayload: any = {}
+
+    Object.entries(answers).forEach(([key, value]) => {
+      if (BASE_COLUMNS.includes(key)) {
+        basePayload[key] = value
+      } else {
+        extendedPayload[key] = value
+      }
+    })
+
     try {
       const res = await fetch('/api/product', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          productName: name, category, price: parseFloat(price) || 99.99,
+          productName: name, 
+          category, 
+          price: parseFloat(price) || 99.99,
           regionId: regionId ? parseInt(regionId) : undefined,
-          hasExpiryDate: !!answers.hasExpiryDate,
-          hasUserConsent: !!answers.hasUserConsent,
-          storesPersonalData: !!answers.storesPersonalData,
-          hasReturnPolicy: !!answers.hasReturnPolicy,
-          usesAiDecisionMaking: !!answers.usesAiDecisionMaking,
-          tracksUserBehavior: !!answers.tracksUserBehavior,
-          sharedWithThirdParties: !!answers.sharedWithThirdParties,
-          collectsLocation: !!answers.collectsLocation,
-          hasPrivacyPolicy: !!answers.hasPrivacyPolicy,
-          usesBiometrics: !!answers.usesBiometrics,
-          automatedDecisionMaking: !!answers.automatedDecisionMaking,
+          ...basePayload,
+          extendedComplianceData: extendedPayload
         })
       })
       const data = await res.json()
@@ -136,15 +333,75 @@ export default function CreateProductPage() {
     }
   }
 
-  // Compliance risk preview for Step 4
+  // Phase 7: Risk preview
   const getRiskPreview = () => {
-    const risks: string[] = []
-    if (answers.storesPersonalData && !answers.hasUserConsent) risks.push('GDPR Risk — Stores personal data without consent')
-    if (answers.usesAiDecisionMaking && !answers.hasUserConsent) risks.push('EU AI Act Risk — AI decisions without user consent')
-    if (answers.tracksUserBehavior && !answers.hasPrivacyPolicy) risks.push('CCPA Risk — Tracking without privacy policy')
-    if (answers.usesBiometrics && !answers.hasPrivacyPolicy) risks.push('Biometrics Risk — Biometric data without policy')
-    if (answers.sharedWithThirdParties && !answers.hasUserConsent) risks.push('Data Sharing Risk — Third-party sharing without consent')
-    if (answers.automatedDecisionMaking && !answers.hasUserConsent) risks.push('Automated Decision Risk — No human oversight disclosed')
+    const risks: { msg: string; severity: 'high' | 'critical' }[] = []
+    
+    // Privacy Logic
+    if (answers.collectsPersonalData && !answers.hasUserConsent && (selectedRegionName === 'Europe' || selectedRegionName === 'India')) {
+      risks.push({ msg: `Privacy Violation — Personal data collection without explicit consent (${selectedRegionName === 'Europe' ? 'GDPR' : 'DPDP'})`, severity: 'critical' })
+    }
+    
+    if (answers.usesAiDecisionMaking && !answers.humanReviewAI && selectedRegionName === 'Europe') {
+      risks.push({ msg: 'AI Act Violation — Automated AI decisions without human review mechanism', severity: 'critical' })
+    }
+
+    if (answers.tracksUserBehavior && !answers.hasPrivacyPolicy) {
+      risks.push({ msg: 'Transparency Risk — Behavioral tracking active without published privacy policy', severity: 'high' })
+    }
+    
+    // Phase 6: Food + Alcohol/Tobacco -> High Risk / Strict
+    if (category === 'Food') {
+      if (answers.containsAlcohol) risks.push({ msg: 'High Risk (Alcohol) — Subject to strict age verification and labelling laws', severity: 'critical' })
+      if (answers.containsTobacco || answers.containsTobaccoNicotine) risks.push({ msg: 'Critical Risk (Tobacco) — Tobacco consumables are heavily regulated or prohibited in some regions', severity: 'critical' })
+    }
+
+    if (category === 'Fintech' && selectedRegionName === 'India' && !answers.kycImplemented) {
+      risks.push({ msg: 'RBI Violation — Mandatory KYC not implemented for financial product', severity: 'critical' })
+    }
+
+    if (selectedRegionName === 'Europe') {
+      if (category === 'Food') {
+        if (!answers.efsaCompliance || !answers.allergensLabeled || !answers.additivesApproved) {
+          risks.push({ msg: 'EFSA Violation — Missing mandatory EU food labeling or additive approval', severity: 'critical' })
+        }
+        if (answers.containsAlcohol && (!answers.alcoholPercentageMentioned || !answers.ageRestrictionsApplied)) {
+          risks.push({ msg: 'EU Alcohol Labeling Violation — Missing ABV percentage or age gating', severity: 'critical' })
+        }
+      }
+      if (category === 'Fintech') {
+        if (!answers.psd2Compliance || !answers.strongCustomerAuthentication) {
+          risks.push({ msg: 'PSD2/SCA Violation — Missing strong authentication or secure API compliance', severity: 'critical' })
+        }
+      }
+      if (category === 'Healthcare') {
+        if (answers.isMedicalDevice && (!answers.mdrCompliance || !answers.safetyClinicalValidation)) {
+          risks.push({ msg: 'EU MDR Violation — Missing medical device certification or safety validation', severity: 'critical' })
+        }
+      }
+    }
+
+    if (selectedRegionName === 'India' && category === 'Healthcare') {
+      if (!answers.cdscoCompliance || !answers.medicalProductApproved) {
+        risks.push({ msg: 'CDSCO Violation — Missing mandatory regulatory approval for medical products', severity: 'critical' })
+      }
+    }
+
+    if (selectedRegionName === 'USA' && category === 'Healthcare') {
+      if (!answers.hipaaCompliance || !answers.secureStorageAccessControl || !answers.dataEncrypted) {
+        risks.push({ msg: 'HIPAA Violation — Missing patient data protection or secure storage controls', severity: 'critical' })
+      }
+    }
+
+    if (category === 'Healthcare') {
+      if (!answers.regulatoryApprovalAvailable) {
+        risks.push({ msg: 'Regulatory Risk — General health regulatory approval not confirmed', severity: 'high' })
+      }
+      if (answers.storesMedicalRecords && !answers.patientDataProtected) {
+        risks.push({ msg: 'Data Risk — Medical records stored without confirmed patient data protection', severity: 'critical' })
+      }
+    }
+
     return risks
   }
 
@@ -165,7 +422,6 @@ export default function CreateProductPage() {
     </button>
   )
 
-  // If submitted successfully, show result
   if (submitResult) {
     const isCompliant = submitResult.status === 'COMPLIANT'
     return (
@@ -174,20 +430,31 @@ export default function CreateProductPage() {
           <div className={`w-20 h-20 mx-auto rounded-full flex items-center justify-center ${isCompliant ? 'bg-emerald-500/10' : 'bg-red-500/10'}`}>
             {isCompliant ? <ShieldCheck className="w-10 h-10 text-emerald-500" /> : <ShieldAlert className="w-10 h-10 text-red-500" />}
           </div>
-          <h1 className="text-3xl font-extrabold tracking-tight">Product Created</h1>
-          <p className="text-muted-foreground">"{name}" has been registered and evaluated by the compliance engine.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight">Registration Summary</h1>
+          <p className="text-muted-foreground">Product registration and compliance evaluation complete.</p>
         </div>
 
         <Card className="bg-card border-border shadow-sm overflow-hidden">
           <CardHeader className={`border-b py-4 ${isCompliant ? 'bg-emerald-500/5' : 'bg-red-500/5'}`}>
             <CardTitle className="flex items-center gap-2 text-base">
-              Overall Status:
+              Evaluation Status:
               <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${isCompliant ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-red-500/10 text-red-600 border border-red-500/20'}`}>
                 {submitResult.status}
               </span>
             </CardTitle>
           </CardHeader>
           <CardContent className="p-5 space-y-4">
+             <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="p-3 bg-muted/30 rounded-lg">
+                  <Label className="text-[10px] uppercase text-muted-foreground font-bold">Product</Label>
+                  <p className="font-bold text-sm">{name}</p>
+                </div>
+                <div className="p-3 bg-muted/30 rounded-lg">
+                  <Label className="text-[10px] uppercase text-muted-foreground font-bold">Region</Label>
+                  <p className="font-bold text-sm">{selectedRegionName}</p>
+                </div>
+             </div>
+
             {submitResult.compliance_checks?.map((c: any, i: number) => (
               <div key={i} className={`p-4 rounded-lg border ${c.compliance_status === 'NON_COMPLIANT' ? 'border-red-500/20 bg-red-500/5' : 'border-emerald-500/20 bg-emerald-500/5'}`}>
                 <div className="flex items-center justify-between mb-2">
@@ -196,13 +463,13 @@ export default function CreateProductPage() {
                 </div>
                 <p className="text-sm text-muted-foreground">{c.judge_verdict}</p>
                 {c.engineering_fix && (
-                  <p className="mt-2 text-xs font-mono text-emerald-600 bg-emerald-500/5 p-2 rounded border border-emerald-500/20">Fix: {c.engineering_fix}</p>
+                  <p className="mt-2 text-xs font-mono text-emerald-600 bg-emerald-500/5 p-2 rounded border border-emerald-500/20">Action: {c.engineering_fix}</p>
                 )}
               </div>
             ))}
-            {(!submitResult.compliance_checks || submitResult.compliance_checks.length === 0) && (
+            {(!submitResult.compliance_checks || submitResult.compliance_checks.length === 0) && isCompliant && (
               <div className="text-center py-6 text-emerald-600 font-semibold flex items-center justify-center gap-2">
-                <ShieldCheck className="w-5 h-5" /> No violations detected. Product is fully compliant.
+                <ShieldCheck className="w-5 h-5" /> Product meets all evaluated regulatory standards.
               </div>
             )}
           </CardContent>
@@ -211,7 +478,7 @@ export default function CreateProductPage() {
         <div className="flex gap-3 justify-center">
           <Link href="/products"><Button variant="outline" className="shadow-sm"><ArrowLeft className="w-4 h-4 mr-2" /> Back to Catalog</Button></Link>
           <Button onClick={() => { setSubmitResult(null); setStep(0); setName(''); setCategory(''); setPrice('99.99'); setAnswers({}) }} className="shadow-sm">
-            <Package className="w-4 h-4 mr-2" /> Create Another
+            <Package className="w-4 h-4 mr-2" /> Register New Product
           </Button>
         </div>
       </div>
@@ -220,20 +487,18 @@ export default function CreateProductPage() {
 
   return (
     <div className="container mx-auto max-w-4xl space-y-6">
-      {/* HEADER */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Package className="w-8 h-8 text-primary" />
           <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Register New Product</h1>
-            <p className="text-sm text-muted-foreground">Multi-step compliance-aware product registration</p>
+            <h1 className="text-3xl font-extrabold tracking-tight uppercase">Product Registration</h1>
+            <p className="text-sm text-muted-foreground font-medium">Deep-Compliance Category & Region Aware Flow</p>
           </div>
         </div>
         <Link href="/products"><Button variant="outline" className="shadow-sm"><ArrowLeft className="w-4 h-4 mr-2" /> Cancel</Button></Link>
       </div>
 
-      {/* PROGRESS BAR */}
-      <div className="relative">
+      <div className="relative mb-8">
         <div className="flex items-center justify-between">
           {STEPS.map((s, i) => (
             <div key={i} className="flex flex-col items-center z-10 flex-1">
@@ -253,7 +518,6 @@ export default function CreateProductPage() {
         </div>
       </div>
 
-      {/* STEP CONTENT */}
       <Card className="bg-card border-border shadow-sm overflow-hidden">
         <CardHeader className="bg-muted/10 border-b py-5">
           <CardTitle className="text-lg flex items-center gap-2">
@@ -262,7 +526,6 @@ export default function CreateProductPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="p-6">
-          {/* STEP 0: Basic Info */}
           {step === 0 && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -276,7 +539,7 @@ export default function CreateProductPage() {
                 </div>
               </div>
               <div className="space-y-2">
-                <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Target Region</Label>
+                <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Target Region (Evaluation Supported: EU, India, USA)</Label>
                 <select value={regionId} onChange={e => setRegionId(e.target.value)} className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none focus:ring-1 focus:ring-primary">
                   {regions.map(r => <option key={r.region_id} value={r.region_id}>{r.region_name}</option>)}
                 </select>
@@ -304,123 +567,126 @@ export default function CreateProductPage() {
             </div>
           )}
 
-          {/* STEP 1: Category-Specific Questions */}
           {step === 1 && (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground mb-2">Answer the following questions specific to <strong>{CATEGORIES.find(c => c.id === category)?.label}</strong> products. These determine which regulations apply.</p>
-              {visibleQuestions.length > 0 ? (
-                <div className="space-y-3">
-                  {visibleQuestions.map(q => (
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm text-muted-foreground">Answer category-specific questions for <strong>{CATEGORIES.find(c => c.id === category)?.label}</strong>.</p>
+                <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-1 rounded-full uppercase">Step 2: Analysis</span>
+              </div>
+              {visibleStep1Questions.length > 0 ? (
+                <div className="grid grid-cols-1 gap-3">
+                  {visibleStep1Questions.map(q => (
                     <ToggleCard key={q.id} id={q.id} label={q.label} checked={!!answers[q.id]} />
                   ))}
                 </div>
               ) : (
-                <p className="text-center py-8 text-muted-foreground">No additional questions for this category.</p>
+                <p className="text-center py-8 text-muted-foreground">Please select a category first.</p>
               )}
             </div>
           )}
 
-          {/* STEP 2: Additional Compliance Attributes */}
           {step === 2 && (
             <div className="space-y-4">
-              <p className="text-sm text-muted-foreground mb-2">Confirm any remaining compliance-relevant attributes not covered by category questions.</p>
-              {[
-                { id: 'hasExpiryDate', label: 'Product has an expiry date' },
-                { id: 'hasReturnPolicy', label: 'Return/refund policy exists' },
-                { id: 'hasUserConsent', label: 'Explicit user consent is collected' },
-                { id: 'storesPersonalData', label: 'Stores personal data' },
-                { id: 'tracksUserBehavior', label: 'Tracks user behavior' },
-                { id: 'usesAiDecisionMaking', label: 'Uses AI for decision making' },
-                { id: 'sharedWithThirdParties', label: 'Data shared with third parties' },
-                { id: 'collectsLocation', label: 'Collects location data' },
-                { id: 'hasPrivacyPolicy', label: 'Privacy policy available' },
-                { id: 'usesBiometrics', label: 'Uses biometric data' },
-                { id: 'automatedDecisionMaking', label: 'Automated decision-making (no human review)' },
-              ].filter(attr => !(CATEGORY_QUESTIONS[category] || []).some(q => q.id === attr.id)).map(attr => (
-                <ToggleCard key={attr.id} id={attr.id} label={attr.label} checked={!!answers[attr.id]} />
-              ))}
-              {(CATEGORY_QUESTIONS[category] || []).length >= 11 && (
-                <p className="text-center py-4 text-emerald-600 font-semibold text-sm flex items-center justify-center gap-1.5"><Check className="w-4 h-4" /> All attributes covered by category questions</p>
+              <div className="flex items-center justify-between mb-4">
+                <p className="text-sm text-muted-foreground">Region-specific compliance for <strong>{selectedRegionName}</strong>.</p>
+                <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-1 rounded-full uppercase">Step 3: Regulation</span>
+              </div>
+              {visibleStep2Questions.length > 0 ? (
+                <div className="grid grid-cols-1 gap-3">
+                  {visibleStep2Questions.map(attr => (
+                    <ToggleCard key={attr.id} id={attr.id} label={attr.label} checked={!!answers[attr.id]} />
+                  ))}
+                </div>
+              ) : (
+                <p className="text-center py-8 text-muted-foreground">No specific regional rules found for this selection.</p>
               )}
             </div>
           )}
 
-          {/* STEP 3: Review & Submit */}
           {step === 3 && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-4">
-                  <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground border-b pb-2">Product Details</h3>
-                  <div className="space-y-2 text-sm">
+                  <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground border-b pb-2">Product Summary</h3>
+                  <div className="space-y-2 text-sm p-4 bg-muted/20 rounded-xl">
                     <div className="flex justify-between"><span className="text-muted-foreground">Name</span><span className="font-bold">{name}</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">Category</span><span className="font-bold">{CATEGORIES.find(c => c.id === category)?.label}</span></div>
+                    <div className="flex justify-between"><span className="text-muted-foreground">Region</span><span className="font-bold text-primary">{selectedRegionName}</span></div>
                     <div className="flex justify-between"><span className="text-muted-foreground">Price</span><span className="font-bold">${parseFloat(price).toFixed(2)}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">Region</span><span className="font-bold">{regions.find(r => r.region_id.toString() === regionId)?.region_name || 'Global'}</span></div>
+                    {coverageStatus && (
+                      <div className="flex justify-between border-t pt-2 mt-2">
+                        <span className="text-muted-foreground">Compliance Coverage</span>
+                        <span className={`font-bold px-2 py-0.5 rounded text-[10px] uppercase ${
+                          coverageStatus.coverage === 'FULL_COVERAGE' ? 'bg-emerald-100 text-emerald-700' : 
+                          coverageStatus.coverage === 'PARTIAL_COVERAGE' ? 'bg-amber-100 text-amber-700' : 
+                          'bg-red-100 text-red-700'
+                        }`}>
+                          {coverageStatus.coverage.replace('_', ' ')}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="space-y-4">
-                  <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground border-b pb-2">Compliance Inputs</h3>
-                  <div className="space-y-1.5 text-sm max-h-48 overflow-y-auto">
+                  <h3 className="font-bold text-sm uppercase tracking-wider text-muted-foreground border-b pb-2">Compliance Points</h3>
+                  <div className="space-y-1.5 text-sm max-h-48 overflow-y-auto pr-2 custom-scrollbar">
                     {Object.entries(answers).filter(([, v]) => v).map(([k]) => (
-                      <div key={k} className="flex items-center gap-2 text-emerald-600">
-                        <Check className="w-3.5 h-3.5 shrink-0" />
-                        <span className="text-xs">{k.replace(/([A-Z])/g, ' $1').replace(/^./, s => s.toUpperCase())}</span>
+                      <div key={k} className="flex items-center gap-2 text-emerald-600 bg-emerald-500/5 p-1.5 rounded-lg border border-emerald-500/10">
+                        <Check className="w-3 h-3 shrink-0" />
+                        <span className="text-[10px] font-bold uppercase tracking-tight">{k.replace(/([A-Z])/g, ' $1').trim()}</span>
                       </div>
                     ))}
-                    {Object.entries(answers).filter(([, v]) => !v).length > 0 && Object.entries(answers).filter(([, v]) => v).length === 0 && (
-                      <p className="text-xs text-muted-foreground italic">No attributes enabled</p>
-                    )}
                   </div>
                 </div>
               </div>
 
-              {/* Risk Preview */}
               {getRiskPreview().length > 0 && (
-                <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl space-y-2">
-                  <div className="flex items-center gap-2 text-amber-600 font-bold text-sm">
-                    <AlertTriangle className="w-4 h-4" /> Compliance Risk Preview
+                <div className="p-5 bg-amber-500/5 border border-amber-500/20 rounded-xl space-y-3">
+                  <div className="flex items-center gap-2 text-amber-600 font-bold text-sm uppercase tracking-wide">
+                    <AlertTriangle className="w-4 h-4" /> Compliance Intelligence Preview
                   </div>
-                  <div className="space-y-1">
-                    {getRiskPreview().map((r, i) => <p key={i} className="text-sm text-amber-700">{r}</p>)}
-                  </div>
-                  <p className="text-[10px] text-muted-foreground italic mt-2">These are preliminary checks. Full evaluation happens after submission.</p>
-                </div>
-              )}
-              {getRiskPreview().length === 0 && (
-                <div className="p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex items-center gap-3">
-                  <ShieldCheck className="w-5 h-5 text-emerald-500" />
-                  <div>
-                    <p className="font-bold text-sm text-emerald-700">No obvious compliance risks detected</p>
-                    <p className="text-xs text-muted-foreground">Full regulatory evaluation will run after submission.</p>
+                  <div className="space-y-2">
+                    {getRiskPreview().map((r, i) => (
+                      <div key={i} className={`p-3 rounded-lg text-xs font-medium flex gap-3 items-start border ${r.severity === 'critical' ? 'bg-red-500/10 text-red-700 border-red-500/20' : 'bg-amber-500/10 text-amber-700 border-amber-500/20'}`}>
+                        {r.severity === 'critical' ? <ShieldAlert className="w-4 h-4 shrink-0" /> : <AlertTriangle className="w-4 h-4 shrink-0" />}
+                        <span>{r.msg}</span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}
 
+              {coverageStatus?.coverage === 'PARTIAL_COVERAGE' && (
+                <div className="p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl flex items-start gap-3 text-amber-700 text-sm font-medium italic">
+                  <AlertCircle className="w-5 h-5 shrink-0" />
+                  <span>{coverageStatus.message}</span>
+                </div>
+              )}
+
               {errorMsg && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2 text-red-700 text-sm">
-                  <XCircle className="w-4 h-4 mt-0.5 shrink-0" /><p className="font-medium">{errorMsg}</p>
+                <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-xl flex items-start gap-3 text-red-600 text-sm font-bold">
+                  <XCircle className="w-5 h-5 shrink-0" />
+                  <span>{errorMsg}</span>
                 </div>
               )}
             </div>
           )}
         </CardContent>
+        <div className="bg-muted/30 border-t p-5 flex justify-between">
+          <Button variant="outline" disabled={step === 0 || isSubmitting} onClick={prevStep} className="shadow-sm">
+            <ArrowLeft className="w-4 h-4 mr-2" /> Back
+          </Button>
+          {step < STEPS.length - 1 ? (
+            <Button disabled={!canProceed() || isSubmitting || isCoverageLoading} onClick={nextStep} className="shadow-sm min-w-[120px]">
+              {isCoverageLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Continue'}
+            </Button>
+          ) : (
+            <Button disabled={isSubmitting} onClick={handleSubmit} className="shadow-sm min-w-[150px]">
+              {isSubmitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Evaluating...</> : 'Finalize & Submit'}
+            </Button>
+          )}
+        </div>
       </Card>
-
-      {/* NAVIGATION BUTTONS */}
-      <div className="flex items-center justify-between">
-        <Button variant="outline" onClick={() => setStep(s => s - 1)} disabled={step === 0} className="shadow-sm">
-          <ArrowLeft className="w-4 h-4 mr-2" /> Previous
-        </Button>
-        {step < STEPS.length - 1 ? (
-          <Button onClick={() => setStep(s => s + 1)} disabled={!canProceed()} className="shadow-sm">
-            Next <ArrowRight className="w-4 h-4 ml-2" />
-          </Button>
-        ) : (
-          <Button onClick={handleSubmit} disabled={isSubmitting || !canProceed()} className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm min-w-[200px]">
-            {isSubmitting ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Evaluating...</> : <><CheckCircle2 className="w-4 h-4 mr-2" /> Submit & Evaluate</>}
-          </Button>
-        )}
-      </div>
     </div>
   )
 }

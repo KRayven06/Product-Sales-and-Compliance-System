@@ -58,21 +58,101 @@ router.get('/regions', async (_req: Request, res: Response) => {
   }
 })
 
+/**
+ * 1.5 GET /api/compliance/coverage
+ * Check resource coverage for a category + region
+ */
+router.get('/compliance/coverage', async (req: Request, res: Response) => {
+  try {
+    const { category, regionId } = req.query;
+    if (!category || !regionId) {
+      return res.status(400).json({ success: false, error: 'Category and regionId are required' });
+    }
+
+    const pool = getDb();
+    
+    // 1. Get laws for this category + region
+    const [laws] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT law_id FROM Legal_Knowledge 
+      WHERE (category = ? OR category IS NULL) 
+      AND region = (SELECT region_name FROM Region WHERE region_id = ?)
+    `, [category, regionId]);
+
+    if (laws.length === 0) {
+      return res.json({ 
+        success: true, 
+        coverage: 'NO_COVERAGE',
+        details: { laws: 0, rules: 0 },
+        message: 'Compliance cannot be evaluated due to insufficient regulatory data.'
+      });
+    }
+
+    // 2. Get rules for these laws
+    const lawIds = laws.map(l => l.law_id);
+    const [rules] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT rule_id FROM Compliance_Rule WHERE law_id IN (?)
+    `, [lawIds]);
+
+    const lawsCount = laws.length;
+    const rulesCount = rules.length;
+
+    // STEP 3 — COVERAGE CRITERIA
+    // at least 1 law per category-region
+    // at least 3–5 rules
+    let coverage = 'FULL_COVERAGE';
+    if (lawsCount >= 1 && rulesCount < 3) {
+      coverage = 'PARTIAL_COVERAGE';
+    }
+
+    return res.json({
+      success: true,
+      coverage,
+      details: { laws: lawsCount, rules: rulesCount },
+      message: coverage === 'PARTIAL_COVERAGE' 
+        ? 'Compliance coverage for this category and region is limited. Results may not be fully accurate.'
+        : 'Sufficient regulatory data available.'
+    });
+
+  } catch (error: unknown) {
+    console.error('[API] Error checking coverage:', error);
+    return res.status(500).json({ success: false, error: 'Internal Server Error' });
+  }
+})
+
+
 async function evaluateCompliance(pool: any, productId: number, regionId: number | null, productRow: any) {
-  const productData = {
+  const productData: any = {
     category: productRow.category,
-    has_expiry_date: !!productRow.has_expiry_date,
-    has_user_consent: !!productRow.has_user_consent,
-    stores_personal_data: !!productRow.stores_personal_data,
-    has_return_policy: !!productRow.has_return_policy,
-    uses_ai_decision_making: !!productRow.uses_ai_decision_making,
-    tracks_user_behavior: !!productRow.tracks_user_behavior,
-    shared_with_third_parties: !!productRow.shared_with_third_parties,
-    collects_location: !!productRow.collects_location,
-    has_privacy_policy: !!productRow.has_privacy_policy,
-    uses_biometrics: !!productRow.uses_biometrics,
-    automated_decision_making: !!productRow.automated_decision_making
+    automated_decision_making: !!productRow.automated_decision_making,
+    contains_alcohol: !!productRow.contains_alcohol,
+    contains_tobacco: !!productRow.contains_tobacco,
+    
+    // Aliases to match frontend IDs and dynamic rules
+    hasExpiryDate: !!productRow.has_expiry_date,
+    hasUserConsent: !!productRow.has_user_consent,
+    storesPersonalData: !!productRow.stores_personal_data,
+    hasReturnPolicy: !!productRow.has_return_policy,
+    usesAiDecisionMaking: !!productRow.uses_ai_decision_making,
+    tracksUserBehavior: !!productRow.tracks_user_behavior,
+    sharedWithThirdParties: !!productRow.shared_with_third_parties,
+    collectsLocation: !!productRow.collects_location,
+    hasPrivacyPolicy: !!productRow.has_privacy_policy,
+    usesBiometrics: !!productRow.uses_biometrics,
+    automatedDecisionMaking: !!productRow.automated_decision_making,
+    containsAlcohol: !!productRow.contains_alcohol,
+    containsTobacco: !!productRow.contains_tobacco
   };
+
+  if (productRow.extended_compliance_data) {
+    try {
+      const extData = typeof productRow.extended_compliance_data === 'string' 
+        ? JSON.parse(productRow.extended_compliance_data) 
+        : productRow.extended_compliance_data;
+      Object.assign(productData, extData);
+    } catch(e) {
+      console.error("Failed to parse extended_compliance_data", e);
+    }
+  }
 
   const [rules] = await pool.query(`
     SELECT cr.*, lk.law_name, lk.article, lk.topic, lk.requirement, lk.engineering_fix, lk.citation
@@ -242,7 +322,8 @@ router.post('/product', async (req: Request, res: Response) => {
       productName, category, price, regionId,
       hasExpiryDate, hasUserConsent, storesPersonalData, hasReturnPolicy,
       usesAiDecisionMaking, tracksUserBehavior, sharedWithThirdParties,
-      collectsLocation, hasPrivacyPolicy, usesBiometrics, automatedDecisionMaking
+      collectsLocation, hasPrivacyPolicy, usesBiometrics, automatedDecisionMaking,
+      containsAlcohol, containsTobacco, extendedComplianceData
     } = req.body
 
     if (!productName || price === undefined || price < 0) {
@@ -251,13 +332,16 @@ router.post('/product', async (req: Request, res: Response) => {
 
     await connection.beginTransaction()
 
+    const extendedDataJson = extendedComplianceData ? JSON.stringify(extendedComplianceData) : null;
+
     const [result] = await connection.query<mysql.ResultSetHeader>(
       `INSERT INTO Product 
       (product_name, category, price, region_id, 
        has_expiry_date, has_user_consent, stores_personal_data, has_return_policy,
        uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties,
-       collects_location, has_privacy_policy, uses_biometrics, automated_decision_making) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       collects_location, has_privacy_policy, uses_biometrics, automated_decision_making,
+       contains_alcohol, contains_tobacco, extended_compliance_data) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         productName, category, price, regionId || null,
         hasExpiryDate ? 1 : 0, 
@@ -270,7 +354,10 @@ router.post('/product', async (req: Request, res: Response) => {
         collectsLocation ? 1 : 0,
         hasPrivacyPolicy ? 1 : 0,
         usesBiometrics ? 1 : 0,
-        automatedDecisionMaking ? 1 : 0
+        automatedDecisionMaking ? 1 : 0,
+        containsAlcohol ? 1 : 0,
+        containsTobacco ? 1 : 0,
+        extendedDataJson
       ]
     )
     const productId = result.insertId
@@ -287,7 +374,10 @@ router.post('/product', async (req: Request, res: Response) => {
       collects_location: collectsLocation ? 1 : 0,
       has_privacy_policy: hasPrivacyPolicy ? 1 : 0,
       uses_biometrics: usesBiometrics ? 1 : 0,
-      automated_decision_making: automatedDecisionMaking ? 1 : 0
+      automated_decision_making: automatedDecisionMaking ? 1 : 0,
+      contains_alcohol: containsAlcohol ? 1 : 0,
+      contains_tobacco: containsTobacco ? 1 : 0,
+      extended_compliance_data: extendedComplianceData || {}
     };
 
     const { hasViolations, complianceChecks } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
@@ -386,10 +476,13 @@ router.put('/product/:id', async (req: Request, res: Response) => {
       productName, category, price,
       hasExpiryDate, hasUserConsent, storesPersonalData, hasReturnPolicy,
       usesAiDecisionMaking, tracksUserBehavior, sharedWithThirdParties,
-      collectsLocation, hasPrivacyPolicy, usesBiometrics, automatedDecisionMaking
+      collectsLocation, hasPrivacyPolicy, usesBiometrics, automatedDecisionMaking,
+      containsAlcohol, containsTobacco, extendedComplianceData
     } = req.body
 
     await connection.beginTransaction()
+
+    const extendedDataJson = extendedComplianceData ? JSON.stringify(extendedComplianceData) : null;
 
     await connection.query(
       `UPDATE Product SET
@@ -399,14 +492,16 @@ router.put('/product/:id', async (req: Request, res: Response) => {
         has_expiry_date = ?, has_user_consent = ?, stores_personal_data = ?,
         has_return_policy = ?, uses_ai_decision_making = ?, tracks_user_behavior = ?,
         shared_with_third_parties = ?, collects_location = ?, has_privacy_policy = ?,
-        uses_biometrics = ?, automated_decision_making = ?
+        uses_biometrics = ?, automated_decision_making = ?, contains_alcohol = ?, contains_tobacco = ?,
+        extended_compliance_data = COALESCE(?, extended_compliance_data)
       WHERE product_id = ?`,
       [
         productName, category, price,
         hasExpiryDate ? 1 : 0, hasUserConsent ? 1 : 0, storesPersonalData ? 1 : 0,
         hasReturnPolicy ? 1 : 0, usesAiDecisionMaking ? 1 : 0, tracksUserBehavior ? 1 : 0,
         sharedWithThirdParties ? 1 : 0, collectsLocation ? 1 : 0, hasPrivacyPolicy ? 1 : 0,
-        usesBiometrics ? 1 : 0, automatedDecisionMaking ? 1 : 0,
+        usesBiometrics ? 1 : 0, automatedDecisionMaking ? 1 : 0, containsAlcohol ? 1 : 0, containsTobacco ? 1 : 0,
+        extendedDataJson,
         id
       ]
     )

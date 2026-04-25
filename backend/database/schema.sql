@@ -151,16 +151,6 @@ CREATE TABLE Audit_Log (
     details TEXT
 );
 
--- VIEW
-CREATE OR REPLACE VIEW compliant_products AS
-SELECT DISTINCT product_name 
-FROM Product 
-WHERE product_id IN (
-    SELECT product_id 
-    FROM Compliance_Detail 
-    WHERE status = 'COMPLIANT'
-);
-
 -- TRIGGERS
 
 -- Trigger 1: Log product insertion

@@ -445,20 +445,7 @@ router.put('/product/:id', async (req: Request, res: Response) => {
   }
 })
 
-/**
- * 3.7 GET /api/compliant-products
- * Demonstrates querying from the custom MySQL VIEW 'compliant_products'
- */
-router.get('/compliant-products', async (_req: Request, res: Response) => {
-  try {
-    const pool = getDb()
-    const [rows] = await pool.query('SELECT product_name FROM compliant_products')
-    return res.json({ success: true, data: rows })
-  } catch (error: unknown) {
-    console.error('[API] Error fetching compliant products view:', error)
-    return res.status(500).json({ success: false, error: 'Internal Server Error' })
-  }
-})
+
 
 /**
  * 4. GET /api/sales
@@ -611,49 +598,7 @@ router.get('/audit-log', async (_req: Request, res: Response) => {
   }
 })
 
-/**
- * 8. POST /api/test-transaction
- * Demonstrates advanced transaction handling (BEGIN, SAVEPOINT, ROLLBACK)
- */
-router.post('/test-transaction', async (_req: Request, res: Response) => {
-  const pool = getDb()
-  const connection = await pool.getConnection()
-  try {
-    await connection.beginTransaction()
 
-    // 1. Insert an initial valid record
-    await connection.query(
-      'INSERT INTO Product (product_name, description, price) VALUES (?, ?, ?)',
-      ['Valid Transacted Product', 'This will remain in DB', 10.0]
-    )
-
-    // 2. Create a savepoint
-    await connection.query('SAVEPOINT before_risky_insert')
-
-    // 3. Insert a record we intend to roll back
-    await connection.query(
-      'INSERT INTO Product (product_name, description, price) VALUES (?, ?, ?)',
-      ['Risky Rolled Back Product', 'This will be reversed', 20.0]
-    )
-
-    // 4. Rollback to the savepoint
-    await connection.query('ROLLBACK TO SAVEPOINT before_risky_insert')
-
-    // 5. Commit the transaction (only the first insert will persist)
-    await connection.commit()
-
-    return res.json({ 
-      success: true, 
-      message: 'DBMS Evaluation: Transaction completed successfully. Valid product was COMMITTED, risky product was ROLLED BACK to SAVEPOINT.' 
-    })
-  } catch (error: unknown) {
-    await connection.rollback()
-    console.error('[API] Error in test-transaction:', error)
-    return res.status(500).json({ success: false, error: 'Transaction failed and fully rolled back.' })
-  } finally {
-    connection.release()
-  }
-})
 
 /**
  * 8. GET /api/analytics

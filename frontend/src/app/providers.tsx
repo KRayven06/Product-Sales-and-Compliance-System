@@ -13,6 +13,11 @@ interface AuthContextType {
   isAdmin: boolean
 }
 
+interface ThemeContextType {
+  theme: Theme
+  toggleTheme: () => void
+}
+
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined)
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
 

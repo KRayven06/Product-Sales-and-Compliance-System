@@ -59,6 +59,102 @@ router.get('/regions', async (_req: Request, res: Response) => {
 })
 
 /**
+ * Phase 3A: CENTRAL AGGREGATION LAYER
+ * Reusable backend query for compliance status, severity, and violation counts.
+ */
+function getComplianceSummaryQuery() {
+  return `
+    SELECT 
+      p.product_id,
+      p.product_name,
+      p.description,
+      p.category,
+      p.price,
+      p.region_id,
+      p.created_at,
+      r.region_name as applicable_regions,
+      COUNT(DISTINCT cd.compliance_id) as rule_count,
+      SUM(CASE WHEN cd.status = 'NON_COMPLIANT' THEN 1 ELSE 0 END) as violations_count,
+      CASE
+        WHEN SUM(CASE WHEN cd.status = 'NON_COMPLIANT' THEN 1 ELSE 0 END) > 0 THEN 'NON_COMPLIANT'
+        WHEN COUNT(cd.compliance_id) = 0 THEN 'PENDING'
+        ELSE 'COMPLIANT'
+      END as compliance_status,
+      MAX(CASE WHEN cd.status = 'NON_COMPLIANT' AND c_rule.severity = 'CRITICAL' THEN 4
+               WHEN cd.status = 'NON_COMPLIANT' AND c_rule.severity = 'HIGH' THEN 3
+               WHEN cd.status = 'NON_COMPLIANT' AND c_rule.severity = 'MEDIUM' THEN 2
+               ELSE 1 END) as severity_level
+    FROM Product p
+    LEFT JOIN Region r ON p.region_id = r.region_id
+    LEFT JOIN Compliance_Detail cd ON p.product_id = cd.product_id
+    LEFT JOIN Compliance_Rule c_rule ON cd.rule_id = c_rule.rule_id
+    GROUP BY p.product_id
+  `;
+}
+
+/**
+ * Phase 3B: UNIFIED DASHBOARD API
+ * Returns aggregated stats using the central aggregation layer.
+ */
+router.get('/dashboard-summary', async (_req: Request, res: Response) => {
+  try {
+    const pool = getDb();
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(`
+      WITH CS AS (${getComplianceSummaryQuery()})
+      SELECT 
+        COUNT(*) as total_products,
+        SUM(CASE WHEN compliance_status = 'COMPLIANT' THEN 1 ELSE 0 END) as compliant,
+        SUM(CASE WHEN compliance_status = 'NON_COMPLIANT' THEN 1 ELSE 0 END) as non_compliant,
+        SUM(CASE WHEN compliance_status = 'PENDING' THEN 1 ELSE 0 END) as pending,
+        SUM(violations_count) as violations,
+        (SELECT COUNT(*) FROM Sale) as sales_count,
+        (SELECT COALESCE(SUM(total_amount), 0) FROM Sale) as revenue
+      FROM CS
+    `);
+    return res.json({ success: true, data: rows[0] });
+  } catch (error: unknown) {
+    console.error('[API] Error fetching dashboard summary:', error);
+    return res.status(500).json({ success: false, error: 'Internal Server Error' });
+  }
+});
+
+/**
+ * Phase 3E: GRAPH DATA API
+ * Returns standard chart data using the central aggregation layer.
+ */
+router.get('/graph-data', async (_req: Request, res: Response) => {
+  try {
+    const pool = getDb();
+    
+    const [complianceChart] = await pool.query(`
+      WITH CS AS (${getComplianceSummaryQuery()})
+      SELECT compliance_status as status, COUNT(*) as count
+      FROM CS
+      GROUP BY compliance_status
+    `);
+
+    const [categoryChart] = await pool.query(`
+      WITH CS AS (${getComplianceSummaryQuery()})
+      SELECT category, compliance_status as status, COUNT(*) as count
+      FROM CS
+      GROUP BY category, compliance_status
+    `);
+
+    const [salesTrend] = await pool.query(`
+      SELECT DATE(sale_date) as date, SUM(total_amount) as revenue
+      FROM Sale
+      GROUP BY DATE(sale_date)
+      ORDER BY date ASC
+    `);
+
+    return res.json({ success: true, data: { complianceChart, categoryChart, salesTrend } });
+  } catch (error: unknown) {
+    console.error('[API] Error fetching graph data:', error);
+    return res.status(500).json({ success: false, error: 'Internal Server Error' });
+  }
+});
+
+/**
  * 1.5 GET /api/compliance/coverage
  * Check resource coverage for a category + region
  */
@@ -159,8 +255,8 @@ async function evaluateCompliance(pool: any, productId: number, regionId: number
     FROM Compliance_Rule cr
     JOIN Legal_Knowledge lk ON cr.law_id = lk.law_id
     JOIN Region r ON lk.region = r.region_name
-    WHERE r.region_id = ?
-  `, [regionId || null]);
+    WHERE r.region_id = ? AND (lk.category = ? OR lk.category IS NULL)
+  `, [regionId || null, productRow.category]);
 
   // Stage 1: Analyst Stage
   let analystViolations: any[] = [];
@@ -238,7 +334,21 @@ async function evaluateCompliance(pool: any, productId: number, regionId: number
     });
   }
 
-  return { hasViolations, complianceChecks, confidence_score };
+  // Stage 4: Insert COMPLIANT records for passing rules
+  const passingRules = (rules as any[]).filter(r => !validViolations.find(v => v.rule.rule_id === r.rule_id));
+  for (const pr of passingRules) {
+    await pool.query(`
+      INSERT INTO Compliance_Detail 
+      (product_id, rule_id, status, notes, analyst_findings, critic_validation, judge_verdict, confidence_score)
+      VALUES (?, ?, 'COMPLIANT', ?, 'No violation detected.', 'Validation confirmed compliance.', 'FINAL VERDICT: COMPLIANT.', 100)
+    `, [productId, pr.rule_id, pr.condition_expression]);
+  }
+
+  let finalStatus = 'COMPLIANT';
+  if (totalRules === 0) finalStatus = 'PENDING';
+  else if (hasViolations) finalStatus = 'NON_COMPLIANT';
+
+  return { hasViolations, complianceChecks, confidence_score, finalStatus };
 }
 
 /**
@@ -249,59 +359,17 @@ router.get('/products', async (_req: Request, res: Response) => {
   try {
     const pool = getDb()
     const [rows] = await pool.query(`
+      WITH CS AS (${getComplianceSummaryQuery()})
       SELECT 
-          p.product_id, 
-          p.product_name, 
-          p.description, 
-          p.category,
-          p.price,
-          p.region_id,
-          p.created_at,
-          (SELECT COUNT(*) FROM Sale_Product sp WHERE sp.product_id = p.product_id) as times_sold,
-          GROUP_CONCAT(DISTINCT r.region_name SEPARATOR ', ') as applicable_regions,
-          GROUP_CONCAT(DISTINCT cd.status) as compliance_status
-      FROM Product p
-      LEFT JOIN Compliance_Detail cd ON p.product_id = cd.product_id
-      LEFT JOIN Compliance_Rule cr ON cd.rule_id = cr.rule_id
-      LEFT JOIN Region r ON p.region_id = r.region_id
-      GROUP BY p.product_id
-      ORDER BY p.created_at DESC
+          CS.*,
+          (SELECT COUNT(*) FROM Sale_Product sp WHERE sp.product_id = CS.product_id) as times_sold
+      FROM CS
+      ORDER BY CS.created_at DESC
     `)
     
-    // Evaluate compliance for products that haven't been evaluated yet (like seeded products)
-    let needsRequery = false;
-    for (const row of rows as any[]) {
-      if (row.compliance_status === null) {
-        const [fullProduct] = await pool.query<mysql.RowDataPacket[]>(`SELECT * FROM Product WHERE product_id = ?`, [row.product_id]);
-        if (fullProduct.length > 0) {
-          await evaluateCompliance(pool, row.product_id, row.region_id, fullProduct[0]);
-          needsRequery = true;
-        }
-      }
-    }
+    // Note: Re-evaluation logic disabled here; should be handled by seed or manual triggers.
 
-    if (needsRequery) {
-      const [newRows] = await pool.query(`
-        SELECT 
-            p.product_id, 
-            p.product_name, 
-            p.description, 
-            p.category,
-            p.price,
-            p.region_id,
-            p.created_at,
-            (SELECT COUNT(*) FROM Sale_Product sp WHERE sp.product_id = p.product_id) as times_sold,
-            GROUP_CONCAT(DISTINCT r.region_name SEPARATOR ', ') as applicable_regions,
-            GROUP_CONCAT(DISTINCT cd.status) as compliance_status
-        FROM Product p
-        LEFT JOIN Compliance_Detail cd ON p.product_id = cd.product_id
-        LEFT JOIN Compliance_Rule cr ON cd.rule_id = cr.rule_id
-        LEFT JOIN Region r ON p.region_id = r.region_id
-        GROUP BY p.product_id
-        ORDER BY p.created_at DESC
-      `)
-      return res.json({ success: true, data: newRows })
-    }
+
 
     return res.json({ success: true, data: rows })
   } catch (error: unknown) {
@@ -380,11 +448,9 @@ router.post('/product', async (req: Request, res: Response) => {
       extended_compliance_data: extendedComplianceData || {}
     };
 
-    const { hasViolations, complianceChecks } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
+    const { finalStatus, complianceChecks } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
 
     await connection.commit()
-
-    const finalStatus = hasViolations ? 'NON_COMPLIANT' : 'COMPLIANT';
 
     return res.json({ 
       success: true, 
@@ -515,7 +581,7 @@ router.put('/product/:id', async (req: Request, res: Response) => {
     const productRow = (updated as any[])[0]
 
     // Re-run compliance engine (deletes old records + inserts new)
-    const { hasViolations, complianceChecks, confidence_score } = await evaluateCompliance(
+    const { finalStatus, complianceChecks, confidence_score } = await evaluateCompliance(
       connection, parseInt(id as string), productRow.region_id, productRow
     )
 
@@ -525,8 +591,8 @@ router.put('/product/:id', async (req: Request, res: Response) => {
       success: true,
       data: {
         productId: parseInt(id as string),
-        status: hasViolations ? 'NON_COMPLIANT' : 'COMPLIANT',
-        message: `Product updated. Compliance re-evaluated. Status: ${hasViolations ? 'NON_COMPLIANT' : 'COMPLIANT'}`,
+        status: finalStatus,
+        message: `Product updated. Compliance re-evaluated. Status: ${finalStatus}`,
         compliance_checks: complianceChecks,
         confidence_score
       }
@@ -550,18 +616,26 @@ router.get('/sales', async (_req: Request, res: Response) => {
   try {
     const pool = getDb()
     const [rows] = await pool.query(`
+      WITH CS AS (${getComplianceSummaryQuery()})
       SELECT 
           s.sale_id,
           s.total_amount,
           s.sale_date,
           u.username as buyer_name,
           r.region_name as sale_region,
-          GROUP_CONCAT(CONCAT(p.product_name, ' (x', sp.quantity, ')') SEPARATOR ', ') as products_sold
+          GROUP_CONCAT(DISTINCT CONCAT(CS.product_name, ' (x', sp.quantity, ')') SEPARATOR ', ') as products_sold,
+          GROUP_CONCAT(DISTINCT CS.category SEPARATOR ', ') as categories_sold,
+          CASE
+            WHEN MAX(CS.severity_level) = 4 THEN 'FAILED'
+            WHEN MAX(CS.severity_level) IN (3, 2) THEN 'SUCCESS_WITH_WARNING'
+            WHEN SUM(CASE WHEN CS.compliance_status = 'PENDING' THEN 1 ELSE 0 END) > 0 THEN 'UNDER_REVIEW'
+            ELSE 'SUCCESS'
+          END as sale_status
       FROM Sale s
       JOIN Users u ON s.user_id = u.user_id
       JOIN Region r ON s.region_id = r.region_id
       JOIN Sale_Product sp ON s.sale_id = sp.sale_id
-      JOIN Product p ON sp.product_id = p.product_id
+      JOIN CS ON sp.product_id = CS.product_id
       GROUP BY s.sale_id, s.total_amount, s.sale_date, u.username, r.region_name
       ORDER BY s.sale_date DESC
     `)
@@ -576,21 +650,25 @@ router.get('/sales', async (_req: Request, res: Response) => {
  * 5. GET /api/compliance
  * Fetch compliance details by joining Product, Compliance_Detail, Compliance_Regulation, and Compliance_Rule.
  */
-router.get('/compliance', async (_req: Request, res: Response) => {
+router.get('/compliance', async (req: Request, res: Response) => {
   try {
+    const { status, severity, search } = req.query;
     const pool = getDb()
-    const [rows] = await pool.query(`
+    
+    let baseQuery = `
       SELECT 
-          cd.compliance_id,
+          COALESCE(cd.compliance_id, CONCAT('virtual-', p.product_id)) as compliance_id,
           p.product_id,
           p.product_name,
-          lk.law_name as regulation_name,
-          lk.law_name as rule_name,
-          cd.status,
-          cd.check_date,
-          cd.notes as rule_violated,
-          c_rule.description,
-          c_rule.severity,
+          COALESCE(lk.law_name, 'All Applicable Rules') as regulation_name,
+          COALESCE(lk.law_name, 'Clearance') as rule_name,
+          COALESCE(cd.status, 
+            (SELECT compliance_status FROM (${getComplianceSummaryQuery()}) sub WHERE sub.product_id = p.product_id)
+          ) as status,
+          COALESCE(cd.check_date, p.created_at) as check_date,
+          COALESCE(cd.notes, 'No violations detected. Product meets all regional regulatory requirements.') as rule_violated,
+          COALESCE(c_rule.description, 'System automatically verified all active compliance policies.') as description,
+          COALESCE(c_rule.severity, 'NONE') as severity,
           cd.analyst_findings,
           cd.critic_validation,
           cd.judge_verdict,
@@ -598,11 +676,41 @@ router.get('/compliance', async (_req: Request, res: Response) => {
           lk.engineering_fix,
           lk.citation
       FROM Compliance_Detail cd
-      JOIN Product p ON cd.product_id = p.product_id
-      JOIN Compliance_Rule c_rule ON cd.rule_id = c_rule.rule_id
-      JOIN Legal_Knowledge lk ON c_rule.law_id = lk.law_id
-      ORDER BY cd.check_date DESC
-    `)
+      RIGHT JOIN Product p ON cd.product_id = p.product_id
+      LEFT JOIN Compliance_Rule c_rule ON cd.rule_id = c_rule.rule_id
+      LEFT JOIN Legal_Knowledge lk ON c_rule.law_id = lk.law_id
+    `;
+    
+    let whereClauses: string[] = [];
+    let queryParams: any[] = [];
+
+    // Since we need to filter on computed columns (status, severity), it's best to wrap in a CTE or derived table
+    let wrapperQuery = `
+      WITH ComplianceResults AS (${baseQuery})
+      SELECT * FROM ComplianceResults
+    `;
+
+    if (status && status !== 'ALL') {
+      whereClauses.push(`status = ?`);
+      queryParams.push(status);
+    }
+    if (severity && severity !== 'ALL') {
+      whereClauses.push(`severity = ?`);
+      queryParams.push(severity);
+    }
+    if (search) {
+      whereClauses.push(`(LOWER(product_name) LIKE LOWER(?) OR LOWER(regulation_name) LIKE LOWER(?) OR LOWER(rule_name) LIKE LOWER(?))`);
+      const searchStr = `%${search}%`;
+      queryParams.push(searchStr, searchStr, searchStr);
+    }
+
+    if (whereClauses.length > 0) {
+      wrapperQuery += ` WHERE ` + whereClauses.join(' AND ');
+    }
+
+    wrapperQuery += ` ORDER BY check_date DESC`;
+
+    const [rows] = await pool.query(wrapperQuery, queryParams);
     return res.json({ success: true, data: rows })
   } catch (error: unknown) {
     console.error('[API] Error fetching compliance details:', error)
@@ -625,6 +733,9 @@ router.post('/sale', async (req: Request, res: Response) => {
       return res.status(400).json({ success: false, error: 'Invalid sale data provided.' })
     }
 
+    let hasWarning = false;
+    let isPending = false;
+
     // ENFORCE COMPLIANCE: Block sale ONLY if product has CRITICAL violations
     for (const item of items) {
       const [issues] = await pool.query<mysql.RowDataPacket[]>(
@@ -632,16 +743,26 @@ router.post('/sale', async (req: Request, res: Response) => {
          FROM Compliance_Detail cd
          JOIN Compliance_Rule c_rule ON cd.rule_id = c_rule.rule_id
          JOIN Legal_Knowledge lk ON c_rule.law_id = lk.law_id
-         WHERE cd.product_id = ? AND cd.status = 'NON_COMPLIANT' AND c_rule.severity = 'CRITICAL'`,
+         WHERE cd.product_id = ?`,
         [item.productId]
       );
       
-      if (issues.length > 0) {
-        const ruleNames = issues.map((i: any) => i.regulation_name).join(', ');
+      const critical = issues.filter((i: any) => i.status === 'NON_COMPLIANT' && i.severity === 'CRITICAL');
+      if (critical.length > 0) {
+        const ruleNames = critical.map((i: any) => i.regulation_name).join(', ');
         return res.status(403).json({ 
           success: false, 
           error: `Sale blocked: Product violates regulatory requirements. Failed rule(s): ${ruleNames}` 
         });
+      }
+
+      const warnings = issues.filter((i: any) => i.status === 'NON_COMPLIANT' && (i.severity === 'HIGH' || i.severity === 'MEDIUM'));
+      if (warnings.length > 0) {
+        hasWarning = true;
+      }
+
+      if (issues.length === 0) {
+        isPending = true;
       }
     }
 
@@ -667,7 +788,12 @@ router.post('/sale', async (req: Request, res: Response) => {
     }
 
     await connection.commit()
-    return res.json({ success: true, data: { saleId, message: 'Sale recorded successfully' } })
+    
+    let saleMessage = 'Sale recorded successfully (SUCCESS)';
+    if (hasWarning) saleMessage = 'Sale recorded successfully (SUCCESS_WITH_WARNING)';
+    else if (isPending) saleMessage = 'Sale recorded successfully (UNDER_REVIEW)';
+
+    return res.json({ success: true, data: { saleId, message: saleMessage } })
 
   } catch (error: unknown) {
     await connection.rollback()

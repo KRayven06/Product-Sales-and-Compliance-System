@@ -10,87 +10,59 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 export default function Dashboard() {
   const { theme } = useTheme()
   const [loading, setLoading] = useState(true)
-  const [analytics, setAnalytics] = useState<any>({
-    totalProducts: 0, totalSales: 0, compliant: 0, nonCompliant: 0,
-    pending: 0, compliancePercentage: 0, salesOverTime: []
-  })
+  const [summary, setSummary] = useState<any>(null)
+  const [graphData, setGraphData] = useState<any>(null)
   const [products, setProducts] = useState<any[]>([])
-  const [compliance, setCompliance] = useState<any[]>([])
   const [sales, setSales] = useState<any[]>([])
+  const [compliance, setCompliance] = useState<any[]>([])
 
   useEffect(() => {
     Promise.all([
-      fetch('/api/analytics').then(r => r.json()),
+      fetch('/api/dashboard-summary').then(r => r.json()),
+      fetch('/api/graph-data').then(r => r.json()),
       fetch('/api/products').then(r => r.json()),
-      fetch('/api/compliance').then(r => r.json()),
       fetch('/api/sales').then(r => r.json()),
-    ]).then(([aData, pData, cData, sData]) => {
-      if (aData.success) setAnalytics(aData.data)
+      fetch('/api/compliance?status=NON_COMPLIANT').then(r => r.json()),
+    ]).then(([sData, gData, pData, salesData, compData]) => {
+      if (sData.success) setSummary(sData.data)
+      if (gData.success) setGraphData(gData.data)
       if (pData.success) setProducts(pData.data)
-      if (cData.success) setCompliance(cData.data)
-      if (sData.success) setSales(sData.data)
+      if (salesData.success) setSales(salesData.data)
+      if (compData && compData.success) setCompliance(compData.data)
     }).catch(console.error)
       .finally(() => setLoading(false))
   }, [])
 
-  const getDerivedStatus = (s: string) => {
-    if (!s) return 'COMPLIANT'
-    if (s.includes('NON_COMPLIANT')) return 'NON_COMPLIANT'
-    if (s.includes('PENDING')) return 'PENDING'
-    return 'COMPLIANT'
-  }
-
-  // Derived stats from real data
+  // Derived stats from unified API
   const derived = useMemo(() => {
-    const compliantProducts = products.filter(p => getDerivedStatus(p.compliance_status) === 'COMPLIANT')
-    const nonCompliantProducts = products.filter(p => getDerivedStatus(p.compliance_status) === 'NON_COMPLIANT')
-    const violations = compliance.filter(c => c.status === 'NON_COMPLIANT')
-    const criticalCount = violations.filter(v => v.severity === 'CRITICAL').length
-    const highCount = violations.filter(v => v.severity === 'HIGH').length
-
-    // Revenue from sales
-    const totalRevenue = sales.reduce((sum: number, s: any) => sum + parseFloat(s.total_amount || 0), 0)
-
-    // Products by category
-    const byCategory: Record<string, { total: number, compliant: number, nonCompliant: number }> = {}
-    products.forEach(p => {
-      const cat = p.category || 'Uncategorized'
-      if (!byCategory[cat]) byCategory[cat] = { total: 0, compliant: 0, nonCompliant: 0 }
-      byCategory[cat].total++
-      if (getDerivedStatus(p.compliance_status) === 'COMPLIANT') byCategory[cat].compliant++
-      else byCategory[cat].nonCompliant++
-    })
-    const categoryData = Object.entries(byCategory).map(([name, v]) => ({ name, ...v }))
-
-    // Top violating products
-    const violationsByProduct: Record<number, { name: string, count: number, critical: number }> = {}
-    violations.forEach(v => {
-      if (!violationsByProduct[v.product_id]) violationsByProduct[v.product_id] = { name: v.product_name, count: 0, critical: 0 }
-      violationsByProduct[v.product_id].count++
-      if (v.severity === 'CRITICAL') violationsByProduct[v.product_id].critical++
-    })
-    const topViolators = Object.entries(violationsByProduct)
-      .sort((a, b) => b[1].count - a[1].count)
+    if (!summary || !graphData) return { topViolators: [], recentSales: [] }
+    
+    // Top violating products (can still be derived from products list)
+    const violationsByProduct = products
+      .filter(p => p.compliance_status === 'NON_COMPLIANT')
+      .map(p => ({
+        id: p.product_id,
+        name: p.product_name,
+        count: p.violations_count || 1,
+        critical: p.severity_level === 4 ? 1 : 0
+      }))
+      .sort((a, b) => b.count - a.count)
       .slice(0, 5)
-      .map(([id, v]) => ({ id: parseInt(id), ...v }))
 
-    // Recent sales with compliance info
     const recentSales = sales.slice(0, 5)
 
-    return {
-      compliantProducts, nonCompliantProducts, violations,
-      criticalCount, highCount, totalRevenue,
-      categoryData, topViolators, recentSales
-    }
-  }, [products, compliance, sales])
+    return { topViolators: violationsByProduct, recentSales }
+  }, [products, sales, summary, graphData])
 
-  // Pie chart data
-  const pieData = [
-    { name: 'Compliant', value: derived.compliantProducts.length, color: '#10b981' },
-    { name: 'Non-Compliant', value: derived.nonCompliantProducts.length, color: '#ef4444' },
-  ].filter(d => d.value > 0)
+  if (loading || !summary || !graphData) return (
+    <div className="flex items-center justify-center h-[70vh]">
+      <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+    </div>
+  )
 
-  const compRate = products.length > 0 ? Math.round((derived.compliantProducts.length / products.length) * 100) : 0
+  const compRate = summary.total_products > 0 
+    ? Math.round((summary.compliant / summary.total_products) * 100) 
+    : 0
 
   const tooltipStyle = {
     backgroundColor: theme === 'dark' ? '#0f172a' : '#fff',
@@ -133,8 +105,8 @@ export default function Dashboard() {
               <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center"><Package className="w-5 h-5 text-blue-500" /></div>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Products</p>
-            <p className="text-3xl font-black text-foreground mt-1">{products.length}</p>
-            <p className="text-[10px] text-muted-foreground mt-1">{derived.compliantProducts.length} cleared · {derived.nonCompliantProducts.length} flagged</p>
+            <p className="text-3xl font-black text-foreground mt-1">{summary.total_products}</p>
+            <p className="text-[10px] text-muted-foreground mt-1">{summary.compliant} cleared · {summary.non_compliant} flagged</p>
           </CardContent>
         </Card>
 
@@ -145,7 +117,7 @@ export default function Dashboard() {
             </div>
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Compliance Rate</p>
             <p className="text-3xl font-black text-emerald-500 mt-1">{compRate}%</p>
-            <p className="text-[10px] text-muted-foreground mt-1">{derived.compliantProducts.length} of {products.length} products</p>
+            <p className="text-[10px] text-muted-foreground mt-1">{summary.compliant} of {summary.total_products} products</p>
           </CardContent>
         </Card>
 
@@ -155,8 +127,8 @@ export default function Dashboard() {
               <div className="w-10 h-10 rounded-xl bg-red-500/10 flex items-center justify-center"><ShieldAlert className="w-5 h-5 text-red-500" /></div>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Violations</p>
-            <p className="text-3xl font-black text-red-500 mt-1">{derived.violations.length}</p>
-            <p className="text-[10px] text-muted-foreground mt-1">{derived.criticalCount} critical · {derived.highCount} high</p>
+            <p className="text-3xl font-black text-red-500 mt-1">{summary.violations || 0}</p>
+            <p className="text-[10px] text-muted-foreground mt-1">detected system-wide</p>
           </CardContent>
         </Card>
 
@@ -166,7 +138,7 @@ export default function Dashboard() {
               <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center"><ShoppingCart className="w-5 h-5 text-purple-500" /></div>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Sales</p>
-            <p className="text-3xl font-black text-purple-500 mt-1">{sales.length}</p>
+            <p className="text-3xl font-black text-purple-500 mt-1">{summary.sales_count}</p>
             <p className="text-[10px] text-muted-foreground mt-1">transactions processed</p>
           </CardContent>
         </Card>
@@ -177,7 +149,7 @@ export default function Dashboard() {
               <div className="w-10 h-10 rounded-xl bg-amber-500/10 flex items-center justify-center"><DollarSign className="w-5 h-5 text-amber-500" /></div>
             </div>
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Revenue</p>
-            <p className="text-3xl font-black text-amber-500 mt-1">${derived.totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
+            <p className="text-3xl font-black text-amber-500 mt-1">${parseInt(summary.revenue).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}</p>
             <p className="text-[10px] text-muted-foreground mt-1">total earned</p>
           </CardContent>
         </Card>
@@ -192,9 +164,9 @@ export default function Dashboard() {
           <CardContent className="pt-6 pb-4">
             <div className="h-[280px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={analytics.salesOverTime.map((s: any) => ({
+                <AreaChart data={graphData.salesTrend.map((s: any) => ({
                   date: new Date(s.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-                  amount: parseFloat(s.amount)
+                  amount: parseFloat(s.revenue)
                 }))} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                   <defs>
                     <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
@@ -221,15 +193,23 @@ export default function Dashboard() {
             <div className="h-[280px] w-full flex flex-col items-center justify-center">
               <ResponsiveContainer width="100%" height={200}>
                 <PieChart>
-                  <Pie data={pieData} cx="50%" cy="50%" innerRadius={60} outerRadius={85} paddingAngle={4} dataKey="value">
-                    {pieData.map((entry, i) => <Cell key={i} fill={entry.color} />)}
+                  <Pie data={[
+                      { name: 'Compliant', value: parseInt(summary.compliant) || 0, color: '#10b981' },
+                      { name: 'Non-Compliant', value: parseInt(summary.non_compliant) || 0, color: '#ef4444' },
+                      { name: 'Pending', value: parseInt(summary.pending) || 0, color: '#eab308' }
+                    ].filter(d => d.value > 0)} cx="50%" cy="50%" innerRadius={60} outerRadius={85} paddingAngle={4} dataKey="value">
+                    {[
+                      { name: 'Compliant', value: parseInt(summary.compliant) || 0, color: '#10b981' },
+                      { name: 'Non-Compliant', value: parseInt(summary.non_compliant) || 0, color: '#ef4444' },
+                      { name: 'Pending', value: parseInt(summary.pending) || 0, color: '#eab308' }
+                    ].filter(d => d.value > 0).map((entry, i) => <Cell key={i} fill={entry.color} />)}
                   </Pie>
                   <Tooltip contentStyle={tooltipStyle} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="flex items-center gap-6 text-xs font-bold mt-2">
-                <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Compliant ({derived.compliantProducts.length})</div>
-                <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Non-Compliant ({derived.nonCompliantProducts.length})</div>
+                <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Compliant ({summary.compliant})</div>
+                <div className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-red-500" /> Non-Compliant ({summary.non_compliant})</div>
               </div>
             </div>
           </CardContent>
@@ -245,7 +225,14 @@ export default function Dashboard() {
           <CardContent className="pt-6 pb-4">
             <div className="h-[260px] w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={derived.categoryData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                <BarChart data={Object.values(graphData.categoryChart.reduce((acc: any, d: any) => {
+                  const cat = d.category || 'Uncategorized';
+                  if (!acc[cat]) acc[cat] = { name: cat, compliant: 0, nonCompliant: 0, pending: 0 };
+                  if (d.status === 'COMPLIANT') acc[cat].compliant += d.count;
+                  else if (d.status === 'NON_COMPLIANT') acc[cat].nonCompliant += d.count;
+                  else if (d.status === 'PENDING') acc[cat].pending += d.count;
+                  return acc;
+                }, {}))} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                   <XAxis dataKey="name" stroke={axisColor} tick={{ fill: axisColor, fontSize: 10, fontWeight: 600 }} axisLine={false} tickLine={false} />
                   <YAxis stroke={axisColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
@@ -332,7 +319,7 @@ export default function Dashboard() {
           </CardHeader>
           <CardContent className="flex-1 p-0">
             <div className="divide-y divide-border">
-              {compliance.filter(c => c.status === 'NON_COMPLIANT').slice(0, 6).map((c: any, idx: number) => (
+              {compliance.slice(0, 6).map((c: any, idx: number) => (
                 <Link key={idx} href={`/products/${c.product_id}`} className="flex items-center justify-between p-4 hover:bg-muted/10 transition-colors group">
                   <div className="flex items-center gap-3 flex-1 min-w-0">
                     <div className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${c.severity === 'CRITICAL' ? 'bg-red-500/10' : 'bg-amber-500/10'}`}>
@@ -348,7 +335,7 @@ export default function Dashboard() {
                   }`}>{c.severity}</span>
                 </Link>
               ))}
-              {compliance.filter(c => c.status === 'NON_COMPLIANT').length === 0 && (
+              {compliance.length === 0 && (
                 <div className="p-8 text-center">
                   <ShieldCheck className="w-8 h-8 mx-auto mb-2 text-emerald-400" />
                   <p className="text-sm font-semibold text-emerald-600">All products compliant</p>

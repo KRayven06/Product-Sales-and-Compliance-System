@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState, useMemo } from 'react'
 import { Card, CardContent } from "@/components/ui/card"
-import { ShoppingCart, Plus, Loader2, Search, ArrowUpDown, ChevronDown, ChevronUp, Filter, DollarSign, TrendingUp, Hash } from "lucide-react"
+import { ShoppingCart, Plus, Search, ArrowUpDown, ChevronDown, ChevronUp, Filter, DollarSign, TrendingUp, Hash } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import Link from 'next/link'
+import { SaleStatusBadge } from '@/components/Badges'
 
 export default function SalesHistoryPage() {
   const [loading, setLoading] = useState(true)
@@ -62,7 +63,7 @@ export default function SalesHistoryPage() {
     return sortConfig.direction === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-primary" /> : <ChevronDown className="w-3 h-3 ml-1 text-primary" />
   }
 
-  if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
+
 
   return (
     <div className="container mx-auto max-w-7xl space-y-6">
@@ -155,39 +156,64 @@ export default function SalesHistoryPage() {
                 <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('sale_date')}>
                   <div className="flex items-center">Date <SortIcon col="sale_date" /></div>
                 </th>
-                <th className="px-5 py-3.5">Buyer</th>
-                <th className="px-5 py-3.5">Products</th>
+                <th className="px-5 py-3.5">Product Name</th>
+                <th className="px-5 py-3.5">Category</th>
                 <th className="px-5 py-3.5">Region</th>
+                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('sale_status')}>
+                  <div className="flex items-center">Status <SortIcon col="sale_status" /></div>
+                </th>
                 <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('total_amount')}>
                   <div className="flex items-center">Amount <SortIcon col="total_amount" /></div>
                 </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-background">
-              {filtered.map(s => (
+              {loading ? (
+                [...Array(5)].map((_, i) => (
+                  <tr key={i} className="animate-pulse bg-muted/20">
+                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                    <td className="px-5 py-4">
+                      <div className="h-4 bg-muted rounded w-24 mb-1"></div>
+                      <div className="h-3 bg-muted rounded w-16"></div>
+                    </td>
+                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-32"></div></td>
+                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-20"></div></td>
+                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                    <td className="px-5 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
+                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                  </tr>
+                ))
+              ) : filtered.map(s => (
                 <tr key={s.sale_id} className="hover:bg-muted/30 transition-colors">
                   <td className="px-5 py-3.5 font-mono font-medium text-muted-foreground">#{s.sale_id}</td>
                   <td className="px-5 py-3.5">
                     <div className="font-medium text-foreground">{new Date(s.sale_date).toLocaleDateString()}</div>
                     <div className="text-[10px] text-muted-foreground">{new Date(s.sale_date).toLocaleTimeString()}</div>
                   </td>
-                  <td className="px-5 py-3.5 text-foreground font-medium">{s.buyer_name || 'System'}</td>
                   <td className="px-5 py-3.5">
                     {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => (
                       <div key={i} className="flex items-center gap-1.5 mb-0.5 last:mb-0">
                         <span className="w-1 h-1 rounded-full bg-primary/40" />
-                        <span className="text-xs line-clamp-1">{p.trim()}</span>
+                        <span className="text-xs line-clamp-1 font-medium">{p.trim()}</span>
                       </div>
+                    )) : 'N/A'}
+                  </td>
+                  <td className="px-5 py-3.5 text-xs text-muted-foreground">
+                    {s.categories_sold ? s.categories_sold.split(',').map((c: string, i: number) => (
+                       <span key={i} className="block">{c.trim()}</span>
                     )) : 'N/A'}
                   </td>
                   <td className="px-5 py-3.5">
                     <span className="bg-muted px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-tight">{s.sale_region || 'Global'}</span>
                   </td>
+                  <td className="px-5 py-3.5">
+                    <SaleStatusBadge status={s.sale_status} />
+                  </td>
                   <td className="px-5 py-3.5 font-bold text-emerald-500 text-base">${parseFloat(s.total_amount).toFixed(2)}</td>
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={6} className="text-center py-16 text-muted-foreground">No sales records found.</td></tr>
+                <tr><td colSpan={7} className="text-center py-16 text-muted-foreground">No records found for selected filters</td></tr>
               )}
             </tbody>
           </table>

@@ -1,9 +1,10 @@
 "use client"
 
 import React, { useEffect, useState, useMemo } from 'react'
+import { StatusBadge } from "@/components/Badges"
 import Link from 'next/link'
 import { Card, CardContent } from "@/components/ui/card"
-import { Package, Plus, Loader2, Search, Filter, ShieldCheck, ShieldAlert, Clock, ArrowUpDown, ChevronUp, ChevronDown, Tag } from "lucide-react"
+import { Package, Plus, Search, Filter, ShieldCheck, ShieldAlert, Clock, ArrowUpDown, ChevronUp, ChevronDown, Tag } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 
@@ -71,36 +72,13 @@ export default function ProductsPage() {
   const compliantCount = products.filter(p => getDerivedStatus(p.compliance_status) === 'COMPLIANT').length
   const nonCompliantCount = products.filter(p => getDerivedStatus(p.compliance_status) === 'NON_COMPLIANT').length
 
-  const StatusBadge = ({ status }: { status: string }) => {
-    const s = getDerivedStatus(status)
-    if (s === 'NON_COMPLIANT') return (
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-red-500/10 text-red-500 border border-red-500/20 rounded-full text-[10px] uppercase font-bold tracking-wider">
-        <ShieldAlert className="w-3 h-3" /> Non-Compliant
-      </div>
-    )
-    if (s === 'PENDING') return (
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-full text-[10px] uppercase font-bold tracking-wider">
-        <Clock className="w-3 h-3" /> Pending
-      </div>
-    )
-    if (s === 'COMPLIANT') return (
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded-full text-[10px] uppercase font-bold tracking-wider">
-        <ShieldCheck className="w-3 h-3" /> Compliant
-      </div>
-    )
-    return (
-      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-slate-500/10 text-slate-500 border border-slate-500/20 rounded-full text-[10px] uppercase font-bold tracking-wider">
-        Unknown
-      </div>
-    )
-  }
 
   const SortIcon = ({ col }: { col: string }) => {
     if (sortConfig.key !== col) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-30" />
     return sortConfig.direction === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-primary" /> : <ChevronDown className="w-3 h-3 ml-1 text-primary" />
   }
 
-  if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
+
 
   return (
     <div className="container mx-auto max-w-7xl space-y-6">
@@ -207,7 +185,23 @@ export default function ProductsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border bg-background">
-              {filtered.map(p => {
+              {loading ? (
+                [...Array(5)].map((_, i) => (
+                  <tr key={i} className="animate-pulse bg-muted/20">
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-2">
+                        <div className="h-4 bg-muted rounded w-32"></div>
+                      </div>
+                      <div className="h-2 bg-muted rounded w-12 mt-1"></div>
+                    </td>
+                    <td className="px-5 py-4"><div className="h-3 bg-muted rounded w-24"></div></td>
+                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-12"></div></td>
+                    <td className="px-5 py-4"><div className="h-3 bg-muted rounded w-8"></div></td>
+                    <td className="px-5 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
+                  </tr>
+                ))
+              ) : filtered.map(p => {
                 const status = getDerivedStatus(p.compliance_status)
                 const isViolation = status === 'NON_COMPLIANT'
                 const isExpanded = expandedProduct === p.product_id

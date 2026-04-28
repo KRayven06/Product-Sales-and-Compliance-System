@@ -114,10 +114,10 @@ export default function ComplianceCenter() {
           high_count: 0
         }
       }
-      if (c.compliance_id && !String(c.compliance_id).startsWith('virtual-')) {
+      if (c.compliance_id && !String(c.compliance_id).startsWith('virtual-') && c.status === 'NON_COMPLIANT') {
         groups[c.product_id].rules.push(c)
-        if (c.status === 'NON_COMPLIANT' && c.severity === 'CRITICAL') groups[c.product_id].critical_count++
-        if (c.status === 'NON_COMPLIANT' && c.severity === 'HIGH') groups[c.product_id].high_count++
+        if (c.severity === 'CRITICAL') groups[c.product_id].critical_count++
+        if (c.severity === 'HIGH') groups[c.product_id].high_count++
       }
     })
     

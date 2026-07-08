@@ -11,6 +11,7 @@ import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis
 export default function ComplianceCenter() {
   const { theme } = useTheme()
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [compliance, setCompliance] = useState<any[]>([])
   const [products, setProducts] = useState<any[]>([])
   const [summary, setSummary] = useState<any>(null)
@@ -28,8 +29,9 @@ export default function ComplianceCenter() {
     return () => clearTimeout(timer)
   }, [searchTerm])
 
-  useEffect(() => {
+  const fetchData = () => {
     setLoading(true)
+    setError(null)
     const params = new URLSearchParams()
     if (statusFilter !== 'ALL') params.append('status', statusFilter)
     if (severityFilter !== 'ALL') params.append('severity', severityFilter)
@@ -44,7 +46,14 @@ export default function ComplianceCenter() {
       if (sData.success) setSummary(sData.data)
       if (pData.success) setProducts(pData.data)
       setLoading(false)
-    }).catch(() => setLoading(false))
+    }).catch(err => {
+      setError(err.message || 'Failed to load compliance records')
+      setLoading(false)
+    })
+  }
+
+  useEffect(() => {
+    fetchData()
   }, [statusFilter, severityFilter, debouncedSearch])
 
   // --- ANALYTICS ---
@@ -148,7 +157,14 @@ export default function ComplianceCenter() {
     return sortConfig.direction === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-primary" /> : <ChevronDown className="w-3 h-3 ml-1 text-primary" />
   }
 
-
+  if (error) return (
+    <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
+      <ShieldAlert className="w-12 h-12 text-red-500" />
+      <h2 className="text-xl font-bold">Failed to Load Compliance Records</h2>
+      <p className="text-muted-foreground">{error}</p>
+      <button onClick={() => fetchData()} className="px-4 py-2 bg-primary text-primary-foreground rounded-md font-bold text-sm">Retry</button>
+    </div>
+  )
 
   return (
     <div className="container mx-auto max-w-7xl space-y-8">

@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input"
 
 export default function ProductsPage() {
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [products, setProducts] = useState<any[]>([])
   const [regions, setRegions] = useState<any[]>([])
   const [expandedProduct, setExpandedProduct] = useState<number | null>(null)
@@ -30,8 +31,11 @@ export default function ProductsPage() {
       if (pRes.success) setProducts(pRes.data)
       if (rRes.success) setRegions(rRes.data)
       if (cRes.success) setComplianceRecords(cRes.data)
-    } catch (err) { console.error(err) }
-    finally { setLoading(false) }
+    } catch (err: any) { 
+      setError(err.message || 'Failed to load products') 
+    } finally { 
+      setLoading(false) 
+    }
   }
 
   useEffect(() => { fetchData() }, [])
@@ -79,6 +83,15 @@ export default function ProductsPage() {
   }
 
 
+
+  if (error) return (
+    <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
+      <ShieldAlert className="w-12 h-12 text-red-500" />
+      <h2 className="text-xl font-bold">Failed to Load Products</h2>
+      <p className="text-muted-foreground">{error}</p>
+      <button onClick={() => fetchData()} className="px-4 py-2 bg-primary text-primary-foreground rounded-md font-bold text-sm">Retry</button>
+    </div>
+  )
 
   return (
     <div className="container mx-auto max-w-7xl space-y-6">

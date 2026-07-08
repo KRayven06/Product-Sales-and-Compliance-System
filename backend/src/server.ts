@@ -2,6 +2,9 @@ import express from 'express'
 import cors from 'cors'
 import { initDb, closeDb } from './database/connection'
 import apiRoutes from './routes/api'
+import { errorHandler } from './middlewares/errorHandler'
+
+console.log('[Server] Booting up...');
 
 const app = express()
 const PORT = process.env.PORT || 4000
@@ -25,6 +28,9 @@ app.get('/health', (_req, res) => {
 app.get('/', (_req, res) => {
   res.json({ message: 'ComplyAI Backend is running smoothly', docs: '/api' })
 })
+
+// Error Handler Middleware
+app.use(errorHandler);
 
 // Initialize database then start server
 async function start() {

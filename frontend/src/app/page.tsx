@@ -10,6 +10,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGri
 export default function Dashboard() {
   const { theme } = useTheme()
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [summary, setSummary] = useState<any>(null)
   const [graphData, setGraphData] = useState<any>(null)
   const [products, setProducts] = useState<any[]>([])
@@ -29,7 +30,7 @@ export default function Dashboard() {
       if (pData.success) setProducts(pData.data)
       if (salesData.success) setSales(salesData.data)
       if (compData && compData.success) setCompliance(compData.data)
-    }).catch(console.error)
+    }).catch(err => setError(err.message || 'Failed to load dashboard data'))
       .finally(() => setLoading(false))
   }, [])
 
@@ -54,9 +55,18 @@ export default function Dashboard() {
     return { topViolators: violationsByProduct, recentSales }
   }, [products, sales, summary, graphData])
 
+  if (error) return (
+    <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
+      <AlertTriangle className="w-12 h-12 text-red-500" />
+      <h2 className="text-xl font-bold">Failed to Load Dashboard</h2>
+      <p className="text-muted-foreground">{error}</p>
+      <button onClick={() => window.location.reload()} className="px-4 py-2 bg-primary text-primary-foreground rounded-md font-bold text-sm">Retry</button>
+    </div>
+  )
+
   if (loading || !summary || !graphData) return (
     <div className="flex items-center justify-center h-[70vh]">
-      <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
+      <Loader2 className="w-10 h-10 animate-spin text-primary" />
     </div>
   )
 
@@ -73,7 +83,7 @@ export default function Dashboard() {
   const axisColor = theme === 'dark' ? '#94a3b8' : '#64748b'
   const gridColor = theme === 'dark' ? '#334155' : '#e2e8f0'
 
-  if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-12 h-12 text-primary animate-spin" /></div>
+
 
   return (
     <div className="container mx-auto max-w-7xl space-y-8">

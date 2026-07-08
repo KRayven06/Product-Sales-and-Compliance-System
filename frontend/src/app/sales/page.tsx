@@ -10,6 +10,7 @@ import { SaleStatusBadge } from '@/components/Badges'
 
 export default function SalesHistoryPage() {
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [sales, setSales] = useState<any[]>([])
   const [regions, setRegions] = useState<any[]>([])
 
@@ -17,14 +18,25 @@ export default function SalesHistoryPage() {
   const [filterRegion, setFilterRegion] = useState('ALL')
   const [sortConfig, setSortConfig] = useState<{ key: string, direction: 'asc' | 'desc' }>({ key: 'sale_date', direction: 'desc' })
 
-  useEffect(() => {
-    Promise.all([
-      fetch('/api/sales').then(r => r.json()),
-      fetch('/api/regions').then(r => r.json())
-    ]).then(([salesRes, regionsRes]) => {
+  const fetchData = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+      const [salesRes, regionsRes] = await Promise.all([
+        fetch('/api/sales').then(r => r.json()),
+        fetch('/api/regions').then(r => r.json())
+      ])
       if (salesRes.success) setSales(salesRes.data)
       if (regionsRes.success) setRegions(regionsRes.data)
-    }).catch(console.error).finally(() => setLoading(false))
+    } catch (err: any) {
+      setError(err.message || 'Failed to load sales data')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    fetchData()
   }, [])
 
   const handleSort = (key: string) => {
@@ -64,6 +76,15 @@ export default function SalesHistoryPage() {
   }
 
 
+
+  if (error) return (
+    <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
+      <AlertTriangle className="w-12 h-12 text-red-500" />
+      <h2 className="text-xl font-bold">Failed to Load Sales</h2>
+      <p className="text-muted-foreground">{error}</p>
+      <button onClick={() => fetchData()} className="px-4 py-2 bg-primary text-primary-foreground rounded-md font-bold text-sm">Retry</button>
+    </div>
+  )
 
   return (
     <div className="container mx-auto max-w-7xl space-y-6">

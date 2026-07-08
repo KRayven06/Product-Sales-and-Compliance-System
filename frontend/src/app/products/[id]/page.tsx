@@ -11,28 +11,42 @@ export default function ProductDetailPage() {
   const params = useParams()
   const productId = params.id as string
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<any>(null)
-  const [error, setError] = useState('')
+
+  const fetchData = async () => {
+    if (!productId) return
+    try {
+      setLoading(true)
+      setError(null)
+      const res = await fetch(\`/api/product/\${productId}\`).then(r => r.json())
+      if (res.success) {
+        setData(res.data)
+      } else {
+        setError(res.error || 'Failed to load product')
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to load product')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   useEffect(() => {
-    if (!productId) return
-    fetch(`/api/product/${productId}`)
-      .then(r => r.json())
-      .then(d => {
-        if (d.success) setData(d.data)
-        else setError(d.error || 'Failed to load product')
-      })
-      .catch(err => setError(err.message))
-      .finally(() => setLoading(false))
+    fetchData()
   }, [productId])
 
-  if (loading) return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
-  if (error || !data) return (
-    <div className="container mx-auto max-w-3xl py-12 text-center space-y-4">
-      <XCircle className="w-12 h-12 mx-auto text-red-400" />
-      <p className="font-bold text-lg">{error || 'Product not found'}</p>
-      <Link href="/products"><Button variant="outline"><ArrowLeft className="w-4 h-4 mr-2" /> Back to Catalog</Button></Link>
+  if (error) return (
+    <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
+      <AlertTriangle className="w-12 h-12 text-red-500" />
+      <h2 className="text-xl font-bold">Failed to Load Product</h2>
+      <p className="text-muted-foreground">{error}</p>
+      <Button onClick={() => fetchData()}>Retry</Button>
     </div>
+  )
+
+  if (loading || !data) return (
+    <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
   )
 
   const { product, compliance, summary } = data

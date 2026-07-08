@@ -6,6 +6,10 @@ import { Package, ArrowLeft, Loader2, Check, Cpu, UtensilsCrossed, Landmark, Act
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { StatusBadge } from "@/components/Badges"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { NumberInput } from "@/components/ui/number-input"
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useToast } from "@/components/ui/toast"
@@ -438,20 +442,18 @@ export default function CreateProductPage() {
           <CardHeader className={`border-b py-4 ${isCompliant ? 'bg-emerald-500/5' : 'bg-red-500/5'}`}>
             <CardTitle className="flex items-center gap-2 text-base">
               Evaluation Status:
-              <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase ${isCompliant ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-red-500/10 text-red-600 border border-red-500/20'}`}>
-                {submitResult.status}
-              </span>
+              <StatusBadge status={submitResult.status} />
             </CardTitle>
           </CardHeader>
           <CardContent className="p-5 space-y-4">
              <div className="grid grid-cols-2 gap-4 mb-4">
                 <div className="p-3 bg-muted/30 rounded-lg">
-                  <Label className="text-[10px] uppercase text-muted-foreground font-bold">Product</Label>
-                  <p className="font-bold text-sm">{name}</p>
+                  <Label>Product Name</Label>
+                  <p className="font-bold text-sm mt-1">{name}</p>
                 </div>
                 <div className="p-3 bg-muted/30 rounded-lg">
-                  <Label className="text-[10px] uppercase text-muted-foreground font-bold">Region</Label>
-                  <p className="font-bold text-sm">{selectedRegionName}</p>
+                  <Label>Region</Label>
+                  <p className="font-bold text-sm mt-1">{selectedRegionName}</p>
                 </div>
              </div>
 
@@ -529,23 +531,32 @@ export default function CreateProductPage() {
           {step === 0 && (
             <div className="space-y-6">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Product Name *</Label>
+                <div className="space-y-2.5">
+                  <Label>Product Name *</Label>
                   <Input placeholder="e.g. HireSense AI" value={name} onChange={e => setName(e.target.value)} required className="h-11 shadow-sm" />
                 </div>
-                <div className="space-y-2">
-                  <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Price ($) *</Label>
-                  <Input type="number" min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} required className="h-11 shadow-sm" />
+                <div className="space-y-2.5">
+                  <Label>Price ($) *</Label>
+                  <NumberInput min="0" step="0.01" value={price} onChange={e => setPrice(e.target.value)} required className="h-11 shadow-sm" />
                 </div>
               </div>
-              <div className="space-y-2">
-                <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Target Region (Evaluation Supported: EU, India, USA)</Label>
-                <select value={regionId} onChange={e => setRegionId(e.target.value)} className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none focus:ring-1 focus:ring-primary">
-                  {regions.map(r => <option key={r.region_id} value={r.region_id}>{r.region_name}</option>)}
-                </select>
+              <div className="space-y-2.5">
+                <Label>Target Region (Evaluation Supported: EU, India, USA)</Label>
+                <Select value={regionId} onValueChange={setRegionId}>
+                  <SelectTrigger id="target-region" className="h-11">
+                    <SelectValue placeholder="Select target region" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {regions.map(r => (
+                      <SelectItem key={r.region_id} value={r.region_id.toString()}>
+                        {r.region_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
               <div className="space-y-3">
-                <Label className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Product Category *</Label>
+                <Label>Product Category *</Label>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   {CATEGORIES.map(c => (
                     <button
@@ -673,9 +684,13 @@ export default function CreateProductPage() {
           )}
         </CardContent>
         <div className="bg-muted/30 border-t p-5 flex justify-between">
-          <Button variant="outline" disabled={step === 0 || isSubmitting} onClick={prevStep} className="shadow-sm">
-            <ArrowLeft className="w-4 h-4 mr-2" /> Back
-          </Button>
+          {step > 0 ? (
+            <Button variant="outline" disabled={isSubmitting} onClick={prevStep} className="shadow-sm">
+              <ArrowLeft className="w-4 h-4 mr-2" /> Back
+            </Button>
+          ) : (
+            <div />
+          )}
           {step < STEPS.length - 1 ? (
             <Button disabled={!canProceed() || isSubmitting || isCoverageLoading} onClick={nextStep} className="shadow-sm min-w-[120px]">
               {isCoverageLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Continue'}

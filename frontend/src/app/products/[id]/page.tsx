@@ -19,7 +19,7 @@ export default function ProductDetailPage() {
     try {
       setLoading(true)
       setError(null)
-      const res = await fetch(\`/api/product/\${productId}\`).then(r => r.json())
+      const res = await fetch(`/api/product/${productId}`).then(r => r.json())
       if (res.success) {
         setData(res.data)
       } else {

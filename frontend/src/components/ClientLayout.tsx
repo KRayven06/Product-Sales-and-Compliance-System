@@ -37,15 +37,16 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return null
 
   return (
-    <>
-      <TopNavbar user={user} logout={logout} alertCount={alertCount} />
-
-      <div className="flex flex-1">
-        <Sidebar pathname={pathname} isAdmin={isAdmin} />
-        <main className="flex-1 bg-background p-4 md:p-8">
+    <div className="flex h-screen overflow-hidden">
+      <Sidebar pathname={pathname} isAdmin={isAdmin} />
+      
+      <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+        <TopNavbar user={user} logout={logout} alertCount={alertCount} />
+        
+        <main className="flex-1 overflow-auto bg-background p-4 md:p-8">
           {children}
         </main>
       </div>
-    </>
+    </div>
   )
 }

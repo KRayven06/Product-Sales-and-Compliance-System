@@ -2,11 +2,13 @@
 
 import React, { useEffect, useState, useMemo } from 'react'
 import { Card, CardContent } from "@/components/ui/card"
-import { ShoppingCart, Plus, Search, ArrowUpDown, ChevronDown, ChevronUp, Filter, DollarSign, TrendingUp, Hash } from "lucide-react"
+import { ShoppingCart, Plus, Search, ArrowUpDown, ChevronDown, ChevronUp, Filter, DollarSign, TrendingUp, Hash, AlertTriangle } from "lucide-react"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import Link from 'next/link'
-import { SaleStatusBadge } from '@/components/Badges'
+import { StatusBadge } from '@/components/Badges'
 
 export default function SalesHistoryPage() {
   const [loading, setLoading] = useState(true)
@@ -89,152 +91,135 @@ export default function SalesHistoryPage() {
   return (
     <div className="container mx-auto max-w-7xl space-y-6">
       {/* HEADER */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <ShoppingCart className="w-8 h-8 text-primary" />
-          <div>
-            <h1 className="text-3xl font-extrabold tracking-tight">Sales Ledger</h1>
-            <p className="text-sm text-muted-foreground">Complete transaction history with advanced filtering</p>
-          </div>
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Sales Ledger</h1>
+          <p className="text-sm text-muted-foreground mt-1">Complete transaction history with advanced filtering</p>
         </div>
         <Link href="/sales/new">
-          <Button className="bg-primary hover:bg-primary/90 flex items-center gap-2 shadow-sm h-11 px-6">
+          <button className="h-9 px-4 bg-primary text-primary-foreground text-sm font-medium rounded-md hover:bg-primary/90 transition-colors flex items-center gap-2">
             <Plus className="w-4 h-4" /> Record New Sale
-          </Button>
+          </button>
         </Link>
       </div>
 
       {/* STAT CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="bg-card shadow-sm border-border overflow-hidden">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-purple-500/10 flex items-center justify-center shrink-0">
-              <Hash className="w-5 h-5 text-purple-500" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total Transactions</p>
-              <p className="text-2xl font-black text-foreground">{sales.length}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card shadow-sm border-border overflow-hidden">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-emerald-500/10 flex items-center justify-center shrink-0">
-              <DollarSign className="w-5 h-5 text-emerald-500" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Total Revenue</p>
-              <p className="text-2xl font-black text-emerald-500">${totalRevenue.toFixed(2)}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card className="bg-card shadow-sm border-border overflow-hidden">
-          <CardContent className="p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue-500/10 flex items-center justify-center shrink-0">
-              <TrendingUp className="w-5 h-5 text-blue-500" />
-            </div>
-            <div>
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Avg. Order Value</p>
-              <p className="text-2xl font-black text-blue-500">${avgOrder.toFixed(2)}</p>
-            </div>
-          </CardContent>
-        </Card>
+        {[
+          { label: 'Total Transactions', value: sales.length, icon: <Hash className="w-4 h-4 text-muted-foreground" /> },
+          { label: 'Total Revenue', value: `$${totalRevenue.toFixed(2)}`, icon: <DollarSign className="w-4 h-4 text-muted-foreground" /> },
+          { label: 'Avg. Order Value', value: `$${avgOrder.toFixed(2)}`, icon: <TrendingUp className="w-4 h-4 text-muted-foreground" /> }
+        ].map((stat, i) => (
+          <Card key={i} className="bg-surface shadow-sm border-border overflow-hidden hover:-translate-y-0.5 transition-transform duration-200">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">{stat.label}</p>
+                <p className="text-xl font-semibold mt-1 text-foreground">{stat.value}</p>
+              </div>
+              <div className="w-8 h-8 rounded-full bg-background flex items-center justify-center border border-border/50">{stat.icon}</div>
+            </CardContent>
+          </Card>
+        ))}
       </div>
 
       {/* TABLE CARD */}
-      <Card className="bg-card shadow-sm border-border overflow-hidden">
+      <Card className="bg-surface shadow-sm border-border overflow-hidden flex flex-col">
         {/* FILTERS */}
-        <div className="p-4 border-b bg-muted/20 flex flex-col md:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              placeholder="Search by ID, product, or buyer..."
-              value={searchTerm}
-              onChange={e => setSearchTerm(e.target.value)}
-              className="pl-9 bg-background shadow-sm h-9 text-sm"
-            />
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Filter className="w-3.5 h-3.5" />
-              <select value={filterRegion} onChange={e => setFilterRegion(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
-                <option value="ALL">All Regions</option>
-                {regions.map(r => <option key={r.region_id} value={r.region_name}>{r.region_name}</option>)}
-              </select>
+        <div className="p-4 border-b border-border/50 bg-background/50 flex flex-col md:flex-row gap-4 items-center justify-between">
+          <SearchInput 
+            wrapperClassName="w-full md:w-72 shrink-0"
+            placeholder="Search by ID, product, or buyer..."
+            value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)}
+          />
+          <div className="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+            <div className="flex items-center gap-2">
+              <Select value={filterRegion} onValueChange={setFilterRegion}>
+                <SelectTrigger className="w-[160px] h-9">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Filter className="w-3.5 h-3.5" />
+                    <SelectValue placeholder="All Regions" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Regions</SelectItem>
+                  {regions.map(r => <SelectItem key={r.region_id} value={r.region_name}>{r.region_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
-            <span className="text-[10px] text-muted-foreground bg-muted px-2 py-1 rounded font-semibold">{filtered.length} records</span>
+            <span className="text-xs text-muted-foreground px-1">{filtered.length} records</span>
           </div>
         </div>
 
         {/* TABLE */}
         <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-muted/40 text-muted-foreground text-[10px] uppercase tracking-widest font-bold border-b">
+          <table className="w-full text-sm text-left whitespace-nowrap">
+            <thead className="bg-muted/30 text-muted-foreground text-xs font-medium border-b border-border/50 sticky top-0 z-10">
               <tr>
-                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('sale_id')}>
+                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('sale_id')}>
                   <div className="flex items-center">Sale ID <SortIcon col="sale_id" /></div>
                 </th>
-                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('sale_date')}>
+                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('sale_date')}>
                   <div className="flex items-center">Date <SortIcon col="sale_date" /></div>
                 </th>
-                <th className="px-5 py-3.5">Product Name</th>
-                <th className="px-5 py-3.5">Category</th>
-                <th className="px-5 py-3.5">Region</th>
-                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('sale_status')}>
+                <th className="px-6 py-3">Product Name</th>
+                <th className="px-6 py-3">Category</th>
+                <th className="px-6 py-3">Region</th>
+                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('sale_status')}>
                   <div className="flex items-center">Status <SortIcon col="sale_status" /></div>
                 </th>
-                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('total_amount')}>
+                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('total_amount')}>
                   <div className="flex items-center">Amount <SortIcon col="total_amount" /></div>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border bg-background">
+            <tbody className="divide-y divide-border/50 bg-surface">
               {loading ? (
                 [...Array(5)].map((_, i) => (
-                  <tr key={i} className="animate-pulse bg-muted/20">
-                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
-                    <td className="px-5 py-4">
-                      <div className="h-4 bg-muted rounded w-24 mb-1"></div>
-                      <div className="h-3 bg-muted rounded w-16"></div>
-                    </td>
-                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-32"></div></td>
-                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-20"></div></td>
-                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
-                    <td className="px-5 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
-                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                  <tr key={i} className="animate-pulse">
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-24 mb-1"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-32"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-20"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                    <td className="px-6 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
                   </tr>
                 ))
               ) : filtered.map(s => (
                 <tr key={s.sale_id} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-5 py-3.5 font-mono font-medium text-muted-foreground">#{s.sale_id}</td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-6 py-4 font-mono font-medium text-muted-foreground text-xs">#{s.sale_id}</td>
+                  <td className="px-6 py-4">
                     <div className="font-medium text-foreground">{new Date(s.sale_date).toLocaleDateString()}</div>
-                    <div className="text-[10px] text-muted-foreground">{new Date(s.sale_date).toLocaleTimeString()}</div>
+                    <div className="text-xs text-muted-foreground">{new Date(s.sale_date).toLocaleTimeString()}</div>
                   </td>
-                  <td className="px-5 py-3.5">
+                  <td className="px-6 py-4">
                     {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => (
-                      <div key={i} className="flex items-center gap-1.5 mb-0.5 last:mb-0">
-                        <span className="w-1 h-1 rounded-full bg-primary/40" />
-                        <span className="text-xs line-clamp-1 font-medium">{p.trim()}</span>
+                      <div key={i} className="flex items-center gap-2 mb-1 last:mb-0">
+                        <span className="w-1 h-1 rounded-full bg-primary/50" />
+                        <span className="text-sm font-medium">{p.trim()}</span>
                       </div>
                     )) : 'N/A'}
                   </td>
-                  <td className="px-5 py-3.5 text-xs text-muted-foreground">
+                  <td className="px-6 py-4 text-sm text-muted-foreground">
                     {s.categories_sold ? s.categories_sold.split(',').map((c: string, i: number) => (
                        <span key={i} className="block">{c.trim()}</span>
                     )) : 'N/A'}
                   </td>
-                  <td className="px-5 py-3.5">
-                    <span className="bg-muted px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-tight">{s.sale_region || 'Global'}</span>
+                  <td className="px-6 py-4">
+                    <span className="text-xs font-medium text-muted-foreground">{s.sale_region || 'Global'}</span>
                   </td>
-                  <td className="px-5 py-3.5">
-                    <SaleStatusBadge status={s.sale_status} />
+                  <td className="px-6 py-4">
+                    <StatusBadge status={s.sale_status} />
                   </td>
-                  <td className="px-5 py-3.5 font-bold text-emerald-500 text-base">${parseFloat(s.total_amount).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-medium text-foreground">${parseFloat(s.total_amount).toFixed(2)}</td>
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={7} className="text-center py-16 text-muted-foreground">No records found for selected filters</td></tr>
+                <tr><td colSpan={7} className="text-center py-16 text-muted-foreground">
+                  <ShoppingCart className="w-8 h-8 mx-auto mb-3 text-muted-foreground/30" />
+                  <p className="text-sm font-medium">No records found for selected filters</p>
+                </td></tr>
               )}
             </tbody>
           </table>

@@ -3,6 +3,8 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Activity, Clock, Loader2, Search, Filter, Database, Plus, RefreshCw, Trash2, FileText, Package, ShoppingCart, ShieldCheck, ArrowDownUp } from "lucide-react"
 
 export default function AuditLogsPage() {
@@ -143,24 +145,36 @@ export default function AuditLogsPage() {
 
       {/* FILTERS */}
       <div className="flex flex-col md:flex-row gap-3 items-center justify-between">
-        <div className="relative w-full md:w-80">
-          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <Input placeholder="Search logs..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-9 bg-background shadow-sm h-9 text-sm" />
-        </div>
+        <SearchInput 
+          wrapperClassName="w-full md:w-80 shrink-0"
+          placeholder="Search logs..." 
+          value={searchTerm} 
+          onChange={e => setSearchTerm(e.target.value)} 
+        />
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Filter className="w-3.5 h-3.5" />
-            <select value={filterAction} onChange={e => setFilterAction(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
-              <option value="ALL">All Actions</option>
-              {uniqueActions.map(a => <option key={a} value={a}>{a}</option>)}
-            </select>
+            <Select value={filterAction} onValueChange={setFilterAction}>
+              <SelectTrigger className="w-[140px] h-8 text-xs">
+                <SelectValue placeholder="All Actions" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Actions</SelectItem>
+                {uniqueActions.map(a => <SelectItem key={a} value={a}>{a}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Database className="w-3.5 h-3.5" />
-            <select value={filterTable} onChange={e => setFilterTable(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
-              <option value="ALL">All Tables</option>
-              {uniqueTables.map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
+            <Select value={filterTable} onValueChange={setFilterTable}>
+              <SelectTrigger className="w-[140px] h-8 text-xs">
+                <SelectValue placeholder="All Tables" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ALL">All Tables</SelectItem>
+                {uniqueTables.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
           <span className="text-[10px] text-muted-foreground bg-muted px-2 py-1 rounded font-semibold">{filtered.length} events</span>
         </div>

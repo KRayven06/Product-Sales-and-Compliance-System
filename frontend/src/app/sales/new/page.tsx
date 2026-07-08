@@ -3,9 +3,12 @@
 import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { ShoppingCart, ArrowLeft, Loader2, CheckCircle2, XCircle, AlertTriangle, ShieldCheck, ShieldAlert, Package, Clock, Zap, Scale } from "lucide-react"
+import { StatusBadge } from "@/components/Badges"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { NumberInput } from "@/components/ui/number-input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/app/providers'
@@ -129,20 +132,23 @@ export default function CreateSalePage() {
           <CardContent className="p-6">
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* PRODUCT SELECT */}
-              <div className="space-y-2">
-                <Label htmlFor="product" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Select Product</Label>
-                <select
-                  id="product"
-                  value={productId}
-                  onChange={e => { setProductId(e.target.value); setErrorMsg(''); setSuccessMsg('') }}
-                  className="flex h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-sm outline-none focus:ring-1 focus:ring-primary"
+              <div className="space-y-2.5">
+                <Label htmlFor="product">Select Product</Label>
+                <Select 
+                  value={productId} 
+                  onValueChange={v => { setProductId(v); setErrorMsg(''); setSuccessMsg(''); }}
                 >
-                  {products.map(p => (
-                    <option key={p.product_id} value={p.product_id}>
-                      {p.product_name} — ${parseFloat(p.price).toFixed(2)}
-                    </option>
-                  ))}
-                </select>
+                  <SelectTrigger id="product" className="h-11">
+                    <SelectValue placeholder="Select a product" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {products.map(p => (
+                      <SelectItem key={p.product_id} value={p.product_id.toString()}>
+                        {p.product_name} — ${parseFloat(p.price).toFixed(2)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
 
               {/* COMPLIANCE DECISION BANNER */}
@@ -181,14 +187,16 @@ export default function CreateSalePage() {
                 </div>
               )}
 
-              {/* QUANTITY */}
-              <div className="space-y-2">
-                <Label htmlFor="quantity" className="text-xs font-bold text-muted-foreground uppercase tracking-wider">Quantity</Label>
-                <Input
-                  id="quantity" type="number" min="1"
-                  value={quantity} onChange={e => setQuantity(e.target.value)}
-                  required className="h-11 shadow-sm"
-                />
+              {/* QUANTITY AND REGION */}
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2.5">
+                  <Label htmlFor="quantity">Quantity</Label>
+                  <NumberInput
+                    id="quantity" min="1"
+                    value={quantity} onChange={e => setQuantity(e.target.value)}
+                    required className="h-11 shadow-sm"
+                  />
+                </div>
               </div>
 
               {/* PRICE CALCULATOR */}
@@ -273,17 +281,11 @@ export default function CreateSalePage() {
                   <div>
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Status</p>
                     {isNonCompliant ? (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-red-500/10 text-red-500 border border-red-500/20 rounded-full text-[10px] uppercase font-bold">
-                        <ShieldAlert className="w-3 h-3" /> Restricted
-                      </div>
+                      <StatusBadge status="RESTRICTED" />
                     ) : isPending ? (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-500/10 text-amber-500 border border-amber-500/20 rounded-full text-[10px] uppercase font-bold">
-                        <Clock className="w-3 h-3" /> Under Review
-                      </div>
+                      <StatusBadge status="UNDER_REVIEW" />
                     ) : (
-                      <div className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded-full text-[10px] uppercase font-bold">
-                        <ShieldCheck className="w-3 h-3" /> Authorized
-                      </div>
+                      <StatusBadge status="AUTHORIZED" />
                     )}
                   </div>
                 </div>

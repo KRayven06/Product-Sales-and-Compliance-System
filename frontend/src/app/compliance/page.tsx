@@ -3,10 +3,13 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import { SearchInput } from "@/components/ui/search-input"
 import { ShieldAlert, AlertTriangle, XOctagon, ShieldCheck, Search, Filter, Clock, Zap, Scale, Eye, ChevronDown, ChevronUp, ArrowUpDown } from "lucide-react"
 import { useTheme } from '@/app/providers'
-import { StatusBadge, SeverityBadge } from '@/components/Badges'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { StatusBadge } from '@/components/Badges'
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts'
+import { SemanticIndicator, getSemanticColor } from '@/components/ui/semantic-indicator'
 
 export default function ComplianceCenter() {
   const { theme } = useTheme()
@@ -70,7 +73,6 @@ export default function ComplianceCenter() {
     const high = compliance.filter(c => c.severity === 'HIGH' && c.status === 'NON_COMPLIANT').length
     const complianceRate = total > 0 ? Math.round((compliant / total) * 100) : 0
 
-    // Count distinct violating products per regulation — shows actual impact
     const byRegulation: Record<string, { violations: number, products: number, critical: number, high: number }> = {}
     compliance.filter(c => c.status === 'NON_COMPLIANT').forEach(c => {
       const regName = c.regulation_name
@@ -79,7 +81,6 @@ export default function ComplianceCenter() {
       if (c.severity === 'CRITICAL') byRegulation[regName].critical++
       if (c.severity === 'HIGH') byRegulation[regName].high++
     })
-    // Count distinct affected products per regulation
     Object.keys(byRegulation).forEach(regName => {
       const affectedIds = new Set(
         compliance.filter(c => c.regulation_name === regName && c.status === 'NON_COMPLIANT').map(c => c.product_id)
@@ -98,7 +99,7 @@ export default function ComplianceCenter() {
     const severityData = Object.entries(bySeverity).map(([name, value]) => ({
       name,
       value,
-      color: name === 'CRITICAL' ? '#dc2626' : name === 'HIGH' ? '#ea580c' : name === 'MEDIUM' ? '#d97706' : '#6b7280'
+      color: name === 'CRITICAL' ? '#DC2626' : name === 'HIGH' ? '#EA580C' : name === 'MEDIUM' ? '#D97706' : '#6B7280'
     }))
 
     return { total, compliant, nonCompliant, pending, critical, high, violations, complianceRate, regulationData, severityData }
@@ -159,56 +160,68 @@ export default function ComplianceCenter() {
 
   if (error) return (
     <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
-      <ShieldAlert className="w-12 h-12 text-red-500" />
-      <h2 className="text-xl font-bold">Failed to Load Compliance Records</h2>
+      <ShieldAlert className="w-10 h-10 text-destructive" />
+      <h2 className="text-xl font-semibold">Failed to Load Compliance Records</h2>
       <p className="text-muted-foreground">{error}</p>
-      <button onClick={() => fetchData()} className="px-4 py-2 bg-primary text-primary-foreground rounded-md font-bold text-sm">Retry</button>
+      <button onClick={() => fetchData()} className="px-4 py-2 bg-primary text-primary-foreground rounded-md font-medium text-sm">Retry</button>
     </div>
   )
 
+  const axisColor = theme === 'dark' ? '#A1A1AA' : '#64748B'
+  const axisLineColor = theme === 'dark' ? '#A1A1AA' : '#CBD5E1'
+  const gridColor = theme === 'dark' ? '#2A2A30' : '#E2E8F0'
+  const plotBg = theme === 'dark' ? 'bg-transparent' : 'bg-[#FCFCFD]'
+
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="p-3 bg-surface border border-border rounded-xl shadow-xl">
+          {label && (
+            <p className="font-bold text-sm text-foreground mb-2">{label}</p>
+          )}
+          <div className="space-y-1.5">
+            {payload.map((entry: any, index: number) => (
+              <div key={index} className="flex items-center gap-2.5 text-sm">
+                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color || getSemanticColor(entry.name) }} />
+                 <span className="text-muted-foreground font-medium">{entry.name}:</span>
+                 <span className="font-semibold text-foreground">{entry.value}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )
+    }
+    return null
+  }
+
   return (
-    <div className="container mx-auto max-w-7xl space-y-8">
-      {/* HERO */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 p-8 md:p-12 text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(239,68,68,0.15),transparent_50%)]" />
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_70%_80%,rgba(37,99,235,0.1),transparent_50%)]" />
-        <div className="absolute top-4 right-4 opacity-[0.03]"><ShieldAlert className="w-64 h-64" /></div>
-        <div className="relative z-10 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-red-500/20 border border-red-500/30 text-red-300 text-xs font-bold uppercase tracking-widest">
-              <ShieldAlert className="w-3.5 h-3.5" /> Compliance Intelligence
-            </div>
-            <h1 className="text-4xl md:text-5xl font-black tracking-tighter">Compliance Center</h1>
-            <p className="text-slate-400 max-w-lg text-sm">Real-time regulatory enforcement engine. Every product evaluation is automatically checked against global compliance rules.</p>
-          </div>
-          <div className="flex items-center gap-2 px-4 py-3 rounded-xl bg-white/5 border border-white/10 backdrop-blur-sm">
-            <div className={`w-3 h-3 rounded-full ${stats.complianceRate >= 70 ? 'bg-emerald-400' : stats.complianceRate >= 40 ? 'bg-amber-400' : 'bg-red-400'} animate-pulse`} />
-            <span className="text-sm font-medium text-slate-300">System Health:</span>
-            <span className={`text-2xl font-black ${stats.complianceRate >= 70 ? 'text-emerald-400' : stats.complianceRate >= 40 ? 'text-amber-400' : 'text-red-400'}`}>{stats.complianceRate}%</span>
-          </div>
+    <div className="container mx-auto max-w-7xl space-y-6">
+      {/* HEADER */}
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Compliance Overview</h1>
+          <p className="text-sm text-muted-foreground mt-1">Monitor product compliance, violations and regulatory status</p>
         </div>
       </div>
 
       {/* SUMMARY CARDS */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {[
-          { label: 'Total Products', value: stats.total, icon: Eye, color: 'blue', border: 'border-blue-500/20', bg: 'bg-blue-500/10', text: 'text-blue-500' },
-          { label: 'Compliant', value: stats.compliant, icon: ShieldCheck, color: 'emerald', border: 'border-emerald-500/20', bg: 'bg-emerald-500/10', text: 'text-emerald-500' },
-          { label: 'Violations', value: stats.nonCompliant, icon: AlertTriangle, color: 'red', border: 'border-red-500/20', bg: 'bg-red-500/10', text: 'text-red-500' },
-          { label: 'Critical Issues', value: stats.critical, icon: XOctagon, color: 'red', border: 'border-red-500/30', bg: 'bg-red-500/20', text: 'text-red-500' }
-        ].map((card, i) => (
-          <Card key={i} className={`bg-card shadow-sm ${card.border} relative overflow-hidden group hover:shadow-md transition-shadow`}>
-            <div className={`absolute -right-4 -top-4 opacity-[0.08] group-hover:opacity-[0.15] transition-opacity ${card.text}`}>
-              <card.icon className="w-24 h-24" />
-            </div>
-            <CardHeader className="pb-1">
-              <CardTitle className={`text-[10px] font-bold text-slate-500 uppercase tracking-widest flex items-center gap-1.5`}>
-                <card.icon className={`w-3 h-3 ${card.text}`} /> {card.label}
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className={`text-3xl font-black ${card.text}`}>{card.value}</div>
-              {i === 3 && stats.high > 0 && <p className="text-[10px] text-orange-500 font-semibold mt-1">+ {stats.high} HIGH severity</p>}
+          { label: 'Total Products', value: stats.total, icon: <Eye className="w-4 h-4 text-muted-foreground" /> },
+          { label: 'Compliant', value: stats.compliant, icon: <ShieldCheck className="w-4 h-4 text-success" /> },
+          { label: 'Violations', value: stats.nonCompliant, icon: <AlertTriangle className="w-4 h-4 text-destructive" />, valColor: 'text-destructive' },
+          { label: 'Critical Issues', value: stats.critical, icon: <XOctagon className="w-4 h-4 text-destructive" />, valColor: 'text-destructive', sub: stats.high > 0 ? `+ ${stats.high} high severity` : null }
+        ].map((stat, i) => (
+          <Card key={i} className="bg-surface shadow-sm border-border overflow-hidden hover:-translate-y-0.5 transition-transform duration-200">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-medium text-muted-foreground">{stat.label}</p>
+                <div className="flex items-baseline gap-2">
+                  <p className={`text-xl font-semibold mt-1 ${stat.valColor || 'text-foreground'}`}>{stat.value}</p>
+                  {stat.sub && <span className="text-[10px] text-muted-foreground font-medium">{stat.sub}</span>}
+                </div>
+              </div>
+              <div className="w-8 h-8 rounded-full bg-background flex items-center justify-center border border-border/50">{stat.icon}</div>
             </CardContent>
           </Card>
         ))}
@@ -216,141 +229,138 @@ export default function ComplianceCenter() {
 
       {/* CHARTS */}
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <Card className="lg:col-span-3 bg-card shadow-sm border-border overflow-hidden">
-          <CardHeader className="bg-muted/10 border-b py-4">
-            <CardTitle className="flex items-center gap-2 text-sm"><Scale className="w-4 h-4 text-primary" /> Violations by Regulation</CardTitle>
+        <Card className="lg:col-span-3 bg-surface shadow-sm border-border">
+          <CardHeader className="py-5 px-6">
+            <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">Violations by Regulation</CardTitle>
           </CardHeader>
-          <CardContent className="pt-6 pb-4">
-            <div className="h-[260px] w-full">
+          <CardContent className="pt-0 pb-6 px-6">
+            <div className={`h-[260px] w-full ${plotBg} rounded-lg p-2`}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.regulationData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={theme === 'dark' ? '#334155' : '#e2e8f0'} vertical={false} />
-                  <XAxis dataKey="name" stroke={theme === 'dark' ? '#94a3b8' : '#64748b'} tick={{ fill: theme === 'dark' ? '#94a3b8' : '#64748b', fontSize: 10, fontWeight: 600 }} axisLine={false} tickLine={false} />
-                  <YAxis stroke={theme === 'dark' ? '#94a3b8' : '#64748b'} tick={{ fill: theme === 'dark' ? '#94a3b8' : '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} />
-                  <Tooltip 
-                    contentStyle={{ 
-                      backgroundColor: theme === 'dark' ? '#0f172a' : '#fff', 
-                      border: `1px solid ${theme === 'dark' ? '#334155' : '#e2e8f0'}`, 
-                      borderRadius: '8px', 
-                      fontSize: '12px', 
-                      boxShadow: '0 4px 12px rgba(0,0,0,0.08)' 
-                    }}
-                    itemStyle={{ color: theme === 'dark' ? '#f8fafc' : '#0f172a' }}
-                  />
-                  <Bar dataKey="critical" name="Critical" fill="#dc2626" radius={[4, 4, 0, 0]} maxBarSize={32} stackId="stack" />
-                  <Bar dataKey="high" name="High" fill="#ea580c" radius={[4, 4, 0, 0]} maxBarSize={32} stackId="stack" />
-                  <Bar dataKey="products" name="Products Affected" fill="#3b82f6" radius={[4, 4, 0, 0]} maxBarSize={32} />
+                <BarChart data={stats.regulationData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                  <XAxis dataKey="name" stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
+                  <YAxis stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} dx={-10} />
+                  <Tooltip content={<CustomTooltip />} cursor={{ fill: theme === 'dark' ? '#2A2A30' : '#E2E8F0', opacity: 0.4 }} />
+                  <Bar dataKey="critical" name="Critical" fill="#DC2626" radius={[6, 6, 0, 0]} maxBarSize={24} stackId="stack" />
+                  <Bar dataKey="high" name="High" fill="#EA580C" radius={[6, 6, 0, 0]} maxBarSize={24} stackId="stack" />
+                  <Bar dataKey="products" name="Products Affected" fill="#2563EB" radius={[6, 6, 0, 0]} maxBarSize={24} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="lg:col-span-2 bg-card shadow-sm border-border overflow-hidden">
-          <CardHeader className="bg-muted/10 border-b py-4">
-            <CardTitle className="flex items-center gap-2 text-sm"><Zap className="w-4 h-4 text-primary" /> Severity Breakdown</CardTitle>
+        <Card className="lg:col-span-2 bg-surface shadow-sm border-border">
+          <CardHeader className="py-5 px-6">
+            <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">Severity Breakdown</CardTitle>
           </CardHeader>
-          <CardContent className="pt-6 pb-4">
-            <div className="h-[260px] w-full">
+          <CardContent className="pt-0 pb-6">
+            <div className={`h-[240px] w-full flex flex-col items-center justify-center ${plotBg} rounded-lg p-2 mx-4 max-w-[calc(100%-2rem)]`}>
               {stats.severityData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height={200}>
                   <PieChart>
-                    <Pie data={stats.severityData} cx="50%" cy="50%" innerRadius={60} outerRadius={90} paddingAngle={4} dataKey="value" stroke="none">
+                    <Pie data={stats.severityData} cx="50%" cy="50%" innerRadius={65} outerRadius={80} paddingAngle={2} dataKey="value" stroke="none">
                       {stats.severityData.map((e, i) => <Cell key={i} fill={e.color} />)}
                     </Pie>
-                    <Tooltip 
-                      contentStyle={{ 
-                        backgroundColor: theme === 'dark' ? '#0f172a' : '#fff', 
-                        border: `1px solid ${theme === 'dark' ? '#334155' : '#e2e8f0'}`, 
-                        borderRadius: '8px', 
-                        fontSize: '12px', 
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.08)' 
-                      }}
-                      itemStyle={{ color: theme === 'dark' ? '#f8fafc' : '#0f172a' }}
-                    />
+                    <Tooltip content={<CustomTooltip />} />
                   </PieChart>
                 </ResponsiveContainer>
               ) : (
                 <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-                  <ShieldCheck className="w-12 h-12 mb-3 text-emerald-300" />
-                  <p className="text-sm font-semibold">No violations detected</p>
+                  <ShieldCheck className="w-8 h-8 mb-3 text-success" />
+                  <p className="text-sm font-medium">No violations detected</p>
+                </div>
+              )}
+              {stats.severityData.length > 0 && (
+                <div className="flex flex-wrap justify-center gap-4 mt-2">
+                  {stats.severityData.map((s, i) => (
+                    <div key={i} className="flex items-center gap-2 text-xs font-medium text-muted-foreground capitalize">
+                      <SemanticIndicator status={s.name} /> {s.name.toLowerCase()} ({s.value})
+                    </div>
+                  ))}
                 </div>
               )}
             </div>
-            {stats.severityData.length > 0 && (
-              <div className="flex flex-wrap justify-center gap-3 mt-2">
-                {stats.severityData.map((s, i) => (
-                  <div key={i} className="flex items-center gap-1.5 text-[10px] font-bold text-muted-foreground uppercase">
-                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: s.color }} /> {s.name} ({s.value})
-                  </div>
-                ))}
-              </div>
-            )}
           </CardContent>
         </Card>
       </div>
 
       {/* FILTERS */}
-      <Card className="bg-card shadow-sm border-border overflow-hidden">
-        <div className="p-4 border-b bg-muted/20 flex flex-col md:flex-row gap-3 items-center justify-between">
-          <div className="relative w-full md:w-80">
-            <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-            <Input placeholder="Search product, regulation, rule..." value={searchTerm} onChange={e => setSearchTerm(e.target.value)} className="pl-9 bg-background shadow-sm h-9 text-sm" />
-          </div>
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Filter className="w-3.5 h-3.5" />
-              <select value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
-                <option value="ALL">All Status</option>
-                <option value="COMPLIANT">Compliant</option>
-                <option value="NON_COMPLIANT">Non-Compliant</option>
-                <option value="PENDING">Pending</option>
-              </select>
+      <Card className="bg-surface shadow-sm border-border overflow-hidden flex flex-col">
+        <div className="p-4 border-b border-border/50 bg-background/50 flex flex-col md:flex-row gap-4 items-center justify-between">
+          <SearchInput 
+            wrapperClassName="w-full md:w-80 shrink-0"
+            placeholder="Search product, regulation, rule..." 
+            value={searchTerm} 
+            onChange={e => setSearchTerm(e.target.value)} 
+          />
+          <div className="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
+            <div className="flex items-center gap-2">
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-[160px] h-9">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <Filter className="w-3.5 h-3.5" />
+                    <SelectValue placeholder="All Status" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Status</SelectItem>
+                  <SelectItem value="COMPLIANT"><div className="flex items-center gap-2"><SemanticIndicator status="COMPLIANT" /> Compliant</div></SelectItem>
+                  <SelectItem value="NON_COMPLIANT"><div className="flex items-center gap-2"><SemanticIndicator status="NON_COMPLIANT" /> Non-Compliant</div></SelectItem>
+                  <SelectItem value="PENDING"><div className="flex items-center gap-2"><SemanticIndicator status="PENDING" /> Pending</div></SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Zap className="w-3.5 h-3.5" />
-              <select value={severityFilter} onChange={e => setSeverityFilter(e.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs shadow-sm outline-none focus:ring-1 focus:ring-primary">
-                <option value="ALL">All Severity</option>
-                <option value="CRITICAL">Critical</option>
-                <option value="HIGH">High</option>
-                <option value="MEDIUM">Medium</option>
-                <option value="LOW">Low</option>
-              </select>
+            <div className="flex items-center gap-2">
+              <Select value={severityFilter} onValueChange={setSeverityFilter}>
+                <SelectTrigger className="w-[160px] h-9">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <ShieldAlert className="w-3.5 h-3.5" />
+                    <SelectValue placeholder="All Severity" />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ALL">All Severity</SelectItem>
+                  <SelectItem value="CRITICAL"><div className="flex items-center gap-2"><SemanticIndicator status="CRITICAL" /> Critical</div></SelectItem>
+                  <SelectItem value="HIGH"><div className="flex items-center gap-2"><SemanticIndicator status="HIGH" /> High</div></SelectItem>
+                  <SelectItem value="MEDIUM"><div className="flex items-center gap-2"><SemanticIndicator status="MEDIUM" /> Medium</div></SelectItem>
+                  <SelectItem value="LOW"><div className="flex items-center gap-2"><SemanticIndicator status="LOW" /> Low</div></SelectItem>
+                </SelectContent>
+              </Select>
             </div>
-            <span className="text-[10px] text-muted-foreground bg-muted px-2 py-1 rounded font-semibold">{groupedProducts.length} results</span>
+            <span className="text-xs text-muted-foreground px-1">{groupedProducts.length} results</span>
           </div>
         </div>
 
         {/* TABLE */}
         <CardContent className="p-0 overflow-x-auto">
-          <table className="w-full text-sm text-left">
-            <thead className="bg-muted/40 text-muted-foreground text-[10px] uppercase tracking-widest font-bold border-b">
+          <table className="w-full text-sm text-left whitespace-nowrap">
+            <thead className="bg-muted/30 text-muted-foreground text-xs font-medium border-b border-border/50 sticky top-0 z-10">
               <tr>
-                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('product_name')}>
+                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('product_name')}>
                   <div className="flex items-center">Product <SortIcon col="product_name" /></div>
                 </th>
-                <th className="px-5 py-3.5">Violations</th>
-                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('status')}>
+                <th className="px-6 py-3">Violations</th>
+                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('status')}>
                   <div className="flex items-center">Status <SortIcon col="status" /></div>
                 </th>
-                <th className="px-5 py-3.5 cursor-pointer hover:bg-muted/60 transition-colors select-none" onClick={() => handleSort('check_date')}>
+                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('check_date')}>
                   <div className="flex items-center">Checked <SortIcon col="check_date" /></div>
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border bg-background">
+            <tbody className="divide-y divide-border/50 bg-surface">
               {loading ? (
                 [...Array(5)].map((_, i) => (
-                  <tr key={i} className="animate-pulse bg-muted/20">
-                    <td className="px-5 py-4 flex items-center gap-2">
+                  <tr key={i} className="animate-pulse">
+                    <td className="px-6 py-4 flex items-center gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-muted"></div>
                       <div className="h-4 bg-muted rounded w-32"></div>
                     </td>
-                    <td className="px-5 py-4"><div className="h-4 bg-muted rounded w-20"></div></td>
-                    <td className="px-5 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
-                    <td className="px-5 py-4">
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-20"></div></td>
+                    <td className="px-6 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
+                    <td className="px-6 py-4">
                       <div className="flex items-center gap-1.5">
-                        <div className="w-3 h-3 rounded-full bg-muted"></div>
                         <div className="h-4 bg-muted rounded w-24"></div>
                       </div>
                     </td>
@@ -365,93 +375,98 @@ export default function ComplianceCenter() {
                   <React.Fragment key={p.product_id}>
                     <tr
                       onClick={() => setExpandedRow(isExpanded ? null : p.product_id)}
-                      className={`cursor-pointer transition-colors group relative ${isCritical ? 'bg-red-500/[0.05] hover:bg-red-500/[0.12]' : isViolation ? 'bg-red-500/[0.02] hover:bg-red-500/[0.08]' : 'hover:bg-muted/30'}`}
+                      className={`cursor-pointer transition-colors group ${isCritical ? 'bg-destructive/[0.03] hover:bg-destructive/[0.06]' : isViolation ? 'bg-destructive/[0.01] hover:bg-destructive/[0.03]' : 'hover:bg-muted/30'}`}
                     >
-                      <td className="px-5 py-3.5 relative">
-                        {isViolation && <div className={`absolute inset-y-0 left-0 w-1 ${isCritical ? 'bg-red-500' : 'bg-red-500/60'} shadow-[0_0_8px_rgba(239,68,68,0.3)]`} />}
-                        <div className="flex items-center gap-2">
-                          {isCritical && <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shrink-0" />}
-                          <span className="font-bold text-foreground">{p.product_name}</span>
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          {isCritical && <span className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse shrink-0" />}
+                          <span className="font-medium text-foreground">{p.product_name}</span>
                         </div>
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td className="px-6 py-4">
                         {p.rules.length > 0 ? (
-                           <span className="font-bold text-red-500">{p.rules.length} Violations</span>
+                           <span className="font-medium text-destructive">{p.rules.length} Violations</span>
                         ) : p.status === 'PENDING' ? (
-                           <span className="text-amber-500 font-medium">Pending evaluation</span>
+                           <span className="text-warning font-medium">Pending evaluation</span>
                         ) : (
-                           <span className="text-emerald-500 font-medium">No violations</span>
+                           <span className="text-success font-medium">No violations</span>
                         )}
                       </td>
-                      <td className="px-5 py-3.5"><StatusBadge status={p.status} /></td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
-                          <Clock className="w-3 h-3" />
+                      <td className="px-6 py-4"><StatusBadge status={p.status} /></td>
+                      <td className="px-6 py-4">
+                        <div className="text-muted-foreground text-sm">
                           {new Date(p.check_date).toLocaleDateString()}
                         </div>
                       </td>
                     </tr>
                     {isExpanded && (
-                      <tr className="bg-muted/5 border-b border-border shadow-inner">
+                      <tr className="bg-muted/10 border-b border-border">
                         <td colSpan={4} className="p-0">
                           {p.rules.length > 0 ? (
                             <div className="divide-y divide-border/50">
                               {p.rules.map((c: any) => (
-                                <div key={c.compliance_id} className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-6 text-sm hover:bg-muted/10 transition-colors">
-                                  <div className="lg:col-span-8 space-y-4">
-                                    <div className="flex items-center gap-3 mb-2">
-                                      <SeverityBadge severity={c.severity} />
-                                      <span className="font-bold">{c.regulation_name}</span>
-                                      <span className="text-muted-foreground text-xs">- {c.rule_name || 'Standard Check'}</span>
-                                    </div>
-                                    <h4 className="font-bold text-foreground flex items-center gap-2 pb-2 border-b border-border/50 text-xs">
-                                      <Zap className="w-4 h-4 text-primary" /> Multi-Stage Agent Reasoning
-                                    </h4>
-                                    <div className="space-y-3">
-                                      <div className="p-3 bg-blue-500/5 border border-blue-500/20 rounded-md">
-                                        <span className="font-bold text-blue-600 uppercase tracking-wider text-[10px] mb-1 block">1. Analyst Findings</span>
-                                        <p className="text-foreground">{c.analyst_findings || 'No automated findings recorded.'}</p>
+                                <div key={c.compliance_id} className="p-6 hover:bg-muted/20 transition-colors border-b border-border/50 last:border-0">
+                                  {/* Full-Width Header Row */}
+                                  <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-border/50">
+                                    <StatusBadge status={c.severity} />
+                                    <span className="font-semibold text-foreground text-base break-words">{c.regulation_name}</span>
+                                    <span className="text-muted-foreground text-sm break-words">- {c.rule_name || 'Standard Check'}</span>
+                                  </div>
+
+                                  {/* Two-Column Content Grid */}
+                                  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 text-sm">
+                                    <div className="lg:col-span-7 space-y-6 min-w-0">
+                                      <h4 className="font-semibold text-foreground flex items-center gap-2 pb-2 border-b border-border/50 text-sm">
+                                        <ShieldCheck className="w-4 h-4 text-primary" /> Violation Assessment
+                                      </h4>
+                                    <div className="space-y-4">
+                                      <div className="p-4 bg-surface border border-border rounded-md shadow-sm">
+                                        <span className="font-semibold text-muted-foreground text-xs mb-1.5 block uppercase tracking-wider">1. Initial Finding</span>
+                                        <p className="text-foreground text-sm leading-relaxed break-words">{c.analyst_findings || 'No automated findings recorded.'}</p>
                                       </div>
-                                      <div className="p-3 bg-amber-500/5 border border-amber-500/20 rounded-md">
-                                        <span className="font-bold text-amber-600 uppercase tracking-wider text-[10px] mb-1 block">2. Critic Validation</span>
-                                        <p className="text-foreground">{c.critic_validation || 'No validation text provided.'}</p>
+                                      <div className="p-4 bg-surface border border-border rounded-md shadow-sm">
+                                        <span className="font-semibold text-muted-foreground text-xs mb-1.5 block uppercase tracking-wider">2. Regulatory Validation</span>
+                                        <p className="text-foreground text-sm leading-relaxed break-words">{c.critic_validation || 'No validation text provided.'}</p>
                                       </div>
-                                      <div className="p-3 bg-red-500/5 border border-red-500/20 rounded-md">
-                                        <span className="font-bold text-red-600 uppercase tracking-wider text-[10px] mb-1 block">3. Judge Verdict (Final)</span>
-                                        <p className="text-foreground font-medium">{c.judge_verdict || 'Violation confirmed.'}</p>
+                                      <div className="p-4 bg-destructive/5 border border-destructive/20 rounded-md shadow-sm">
+                                        <span className="font-semibold text-destructive text-xs mb-1.5 block uppercase tracking-wider">3. Final Compliance Status</span>
+                                        <p className="text-foreground font-medium text-sm leading-relaxed break-words">{c.judge_verdict || 'Violation confirmed.'}</p>
                                         {c.confidence_score && (
-                                          <div className="mt-2 text-[10px] font-bold text-muted-foreground uppercase">Confidence Score: <span className="text-primary">{c.confidence_score}%</span></div>
+                                          <div className="mt-4 text-xs font-medium text-muted-foreground border-t border-destructive/10 pt-3">Confidence Score: <span className="text-foreground font-semibold">{c.confidence_score}%</span></div>
                                         )}
                                       </div>
                                     </div>
                                   </div>
 
-                                  <div className="lg:col-span-4 space-y-4">
-                                    <h4 className="font-bold text-foreground flex items-center gap-2 pb-2 border-b border-border/50 text-xs">
-                                      <ShieldCheck className="w-4 h-4 text-primary" /> Legal & Remediation
+                                  <div className="lg:col-span-5 space-y-6 min-w-0">
+                                    <h4 className="font-semibold text-foreground flex items-center gap-2 pb-2 border-b border-border/50 text-sm">
+                                      <Scale className="w-4 h-4 text-primary" /> Legal & Remediation
                                     </h4>
-                                    <div className="space-y-4">
+                                    <div className="space-y-6">
                                       <div>
-                                        <span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Legal Citation</span>
-                                        <p className="mt-1 text-xs text-foreground italic bg-muted/30 p-2 rounded border-l-2 border-primary">{c.citation || 'Legal code reference unavailable.'}</p>
+                                        <span className="font-semibold text-muted-foreground text-xs block mb-2 uppercase tracking-wider">Legal Reference</span>
+                                        <p className="text-sm text-foreground italic bg-muted/40 p-3 rounded-md border-l-2 border-primary break-words whitespace-pre-wrap leading-relaxed">{c.citation || 'Legal code reference unavailable.'}</p>
                                       </div>
                                       <div>
-                                        <span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Engineering Fix</span>
-                                        <p className="mt-1 text-xs font-mono text-emerald-600 bg-emerald-500/5 p-2 rounded border border-emerald-500/20">{c.engineering_fix || 'No automated fix suggested.'}</p>
+                                        <span className="font-semibold text-muted-foreground text-xs block mb-2 uppercase tracking-wider">Engineering Recommendation</span>
+                                        <p className="text-sm text-foreground bg-success/5 p-3 rounded-md border border-success/20 break-words whitespace-pre-wrap leading-relaxed">{c.engineering_fix || 'No automated fix suggested.'}</p>
                                       </div>
-                                      <div>
-                                        <span className="font-bold text-muted-foreground uppercase tracking-wider text-[10px]">Trigger Condition</span>
-                                        <p className="mt-1 text-red-500/90 font-mono text-xs break-all">{c.rule_violated || 'N/A'}</p>
+                                      <div className="min-w-0 w-full overflow-hidden">
+                                        <span className="font-semibold text-muted-foreground text-xs block mb-2 uppercase tracking-wider">Trigger Condition</span>
+                                        <div className="bg-[#F8FAFC] dark:bg-[#111113] p-4 rounded-md border border-border shadow-inner overflow-x-auto w-full">
+                                          <code className="text-[#EF4444] font-mono text-[11px] whitespace-pre-wrap break-all min-w-0 inline-block w-full">{c.rule_violated || 'N/A'}</code>
+                                        </div>
                                       </div>
                                     </div>
+                                  </div>
                                   </div>
                                 </div>
                               ))}
                             </div>
                           ) : (
                             <div className="p-8 text-center text-muted-foreground">
-                               <ShieldCheck className="w-10 h-10 mx-auto mb-3 text-emerald-300" />
-                               <p className="font-semibold">No rules were evaluated or product is perfectly compliant.</p>
+                               <ShieldCheck className="w-8 h-8 mx-auto mb-3 text-success" />
+                               <p className="text-sm font-medium">No rules were evaluated or product is perfectly compliant.</p>
                             </div>
                           )}
                         </td>
@@ -460,10 +475,10 @@ export default function ComplianceCenter() {
                   </React.Fragment>
                 )
               })}
-              {groupedProducts.length === 0 && (
+              {groupedProducts.length === 0 && !loading && (
                 <tr><td colSpan={4} className="text-center py-16 text-muted-foreground">
-                  <ShieldCheck className="w-10 h-10 mx-auto mb-3 text-emerald-300" />
-                  <p className="font-semibold">No records found for selected filters.</p>
+                  <ShieldCheck className="w-8 h-8 mx-auto mb-3 text-muted-foreground/30" />
+                  <p className="text-sm font-medium">No records found for selected filters.</p>
                 </td></tr>
               )}
             </tbody>

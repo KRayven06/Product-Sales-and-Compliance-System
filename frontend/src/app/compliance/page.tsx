@@ -236,16 +236,21 @@ export default function ComplianceCenter() {
           <CardContent className="pt-0 pb-6 px-6">
             <div className={`h-[260px] w-full ${plotBg} rounded-lg p-2`}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={stats.regulationData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                <BarChart data={stats.regulationData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                   <XAxis dataKey="name" stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
                   <YAxis stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} dx={-10} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: theme === 'dark' ? '#2A2A30' : '#E2E8F0', opacity: 0.4 }} />
-                  <Bar dataKey="critical" name="Critical" fill="#DC2626" radius={[6, 6, 0, 0]} maxBarSize={24} stackId="stack" />
-                  <Bar dataKey="high" name="High" fill="#EA580C" radius={[6, 6, 0, 0]} maxBarSize={24} stackId="stack" />
-                  <Bar dataKey="products" name="Products Affected" fill="#2563EB" radius={[6, 6, 0, 0]} maxBarSize={24} />
+                  <Bar dataKey="critical" name="Critical" fill={getSemanticColor('Critical')} radius={[0, 0, 14, 14]} maxBarSize={24} stackId="stack" />
+                  <Bar dataKey="high" name="High" fill={getSemanticColor('High')} radius={[14, 14, 0, 0]} maxBarSize={24} stackId="stack" />
+                  <Bar dataKey="products" name="Products Affected" fill="#2563EB" radius={[14, 14, 0, 0]} maxBarSize={24} />
                 </BarChart>
               </ResponsiveContainer>
+              <div className="flex justify-center gap-4 text-[11px] md:text-xs font-medium text-muted-foreground mt-2 whitespace-nowrap">
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="Critical" /> Critical</div>
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="High" /> High</div>
+                <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-blue-600" /> Products Affected</div>
+              </div>
             </div>
           </CardContent>
         </Card>

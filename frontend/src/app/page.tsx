@@ -7,6 +7,7 @@ import { Package, ShieldCheck, ShieldAlert, Loader2, Percent, Bell, History, Dol
 import { useTheme } from '@/app/providers'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, PieChart, Pie, AreaChart, Area, Legend } from 'recharts'
 import { SemanticIndicator, getSemanticColor } from '@/components/ui/semantic-indicator'
+import { CustomStackedBar } from '@/components/ui/custom-stacked-bar'
 
 export default function Dashboard() {
   const { theme } = useTheme()
@@ -74,17 +75,27 @@ export default function Dashboard() {
 
   const CustomTooltip = ({ active, payload, label, formatter }: any) => {
     if (active && payload && payload.length) {
+      let renderPayload = payload;
+      if (payload.length === 1 && payload[0].dataKey === 'total') {
+        const p = payload[0].payload;
+        if (p.compliant !== undefined && p.nonCompliant !== undefined) {
+           renderPayload = [
+             { name: 'Compliant', value: p.compliant, color: getSemanticColor('Compliant') },
+             { name: 'Non-Compliant', value: p.nonCompliant, color: getSemanticColor('Non-Compliant') }
+           ];
+        }
+      }
       return (
         <div className="p-3 bg-surface border border-border rounded-xl shadow-xl">
           {label && (
             <p className="font-bold text-sm text-foreground mb-2">{label}</p>
           )}
           <div className="space-y-1.5">
-            {payload.map((entry: any, index: number) => (
+            {renderPayload.map((entry: any, index: number) => (
               <div key={index} className="flex items-center gap-2.5 text-sm">
                  <div className="w-2 h-2 rounded-full" style={{ backgroundColor: entry.color || getSemanticColor(entry.name) }} />
                  <span className="text-muted-foreground font-medium">{entry.name}:</span>
-                 <span className="font-semibold text-foreground">{formatter ? formatter(entry.value) : entry.value}</span>
+                 <span className="font-semibold text-foreground">{formatter && typeof entry.value === 'number' ? formatter(entry.value) : entry.value}</span>
               </div>
             ))}
           </div>
@@ -150,7 +161,7 @@ export default function Dashboard() {
                 <AreaChart data={graphData.salesTrend.map((s: any) => ({
                   date: new Date(s.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
                   amount: parseFloat(s.revenue)
-                }))} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                }))} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
                   <defs>
                     <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#2563EB" stopOpacity={0.18}/>
@@ -211,21 +222,24 @@ export default function Dashboard() {
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={Object.values(graphData.categoryChart.reduce((acc: any, d: any) => {
                   const cat = d.category || 'Uncategorized';
-                  if (!acc[cat]) acc[cat] = { name: cat, compliant: 0, nonCompliant: 0, pending: 0 };
+                  if (!acc[cat]) acc[cat] = { name: cat, compliant: 0, nonCompliant: 0, pending: 0, total: 0 };
                   if (d.status === 'COMPLIANT') acc[cat].compliant += d.count;
                   else if (d.status === 'NON_COMPLIANT') acc[cat].nonCompliant += d.count;
                   else if (d.status === 'PENDING') acc[cat].pending += d.count;
+                  acc[cat].total = acc[cat].compliant + acc[cat].nonCompliant;
                   return acc;
-                }, {}))} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+                }, {}))} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
                   <XAxis dataKey="name" stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
                   <YAxis stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} dx={-10} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: theme === 'dark' ? '#2A2A30' : '#E2E8F0', opacity: 0.4 }} />
-                  <Legend wrapperStyle={{ fontSize: '12px', fontWeight: 500, paddingTop: '10px' }} iconSize={10} iconType="circle" />
-                  <Bar dataKey="compliant" name="Compliant" fill="#16A34A" radius={[6, 6, 0, 0]} maxBarSize={24} stackId="stack" />
-                  <Bar dataKey="nonCompliant" name="Non-Compliant" fill="#DC2626" radius={[6, 6, 0, 0]} maxBarSize={24} stackId="stack" />
+                  <Bar dataKey="total" shape={<CustomStackedBar topKey="compliant" bottomKey="nonCompliant" topColor={getSemanticColor('Compliant')} bottomColor={getSemanticColor('Non-Compliant')} />} maxBarSize={24} />
                 </BarChart>
               </ResponsiveContainer>
+              <div className="flex justify-center gap-4 text-[11px] md:text-xs font-medium text-muted-foreground mt-2 whitespace-nowrap">
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="Compliant" /> Compliant</div>
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="Non-Compliant" /> Non-Compliant</div>
+              </div>
             </div>
           </CardContent>
         </Card>

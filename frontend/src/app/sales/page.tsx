@@ -195,8 +195,7 @@ export default function SalesHistoryPage() {
                   </td>
                   <td className="px-6 py-4">
                     {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => (
-                      <div key={i} className="flex items-center gap-2 mb-1 last:mb-0">
-                        <span className="w-1 h-1 rounded-full bg-primary/50" />
+                      <div key={i} className="flex items-center mb-1 last:mb-0">
                         <span className="text-sm font-medium">{p.trim()}</span>
                       </div>
                     )) : 'N/A'}

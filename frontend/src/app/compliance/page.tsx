@@ -154,10 +154,7 @@ export default function ComplianceCenter() {
     return result
   }, [compliance, sortConfig])
 
-  const SortIcon = ({ col }: { col: string }) => {
-    if (sortConfig.key !== col) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-30" />
-    return sortConfig.direction === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-primary" /> : <ChevronDown className="w-3 h-3 ml-1 text-primary" />
-  }
+
 
   if (error) return (
     <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
@@ -308,6 +305,27 @@ export default function ComplianceCenter() {
           />
           <div className="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
             <div className="flex items-center gap-2">
+              <Select value={`${sortConfig.key}-${sortConfig.direction}`} onValueChange={(val) => {
+                const [key, direction] = val.split('-');
+                setSortConfig({ key, direction: direction as 'asc' | 'desc' });
+              }}>
+                <SelectTrigger className="min-w-[220px] w-auto h-9 whitespace-nowrap">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <ArrowUpDown className="w-3.5 h-3.5" />
+                    <SelectValue placeholder="Sort by..." />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="check_date-desc">Newest First</SelectItem>
+                  <SelectItem value="check_date-asc">Oldest First</SelectItem>
+                  <SelectItem value="product_name-asc">Name (A-Z)</SelectItem>
+                  <SelectItem value="product_name-desc">Name (Z-A)</SelectItem>
+                  <SelectItem value="critical-desc">Violations (High to Low)</SelectItem>
+                  <SelectItem value="critical-asc">Violations (Low to High)</SelectItem>
+                  <SelectItem value="product_id-asc">ID (Low to High)</SelectItem>
+                  <SelectItem value="product_id-desc">ID (High to Low)</SelectItem>
+                </SelectContent>
+              </Select>
               <Select value={statusFilter} onValueChange={setStatusFilter}>
                 <SelectTrigger className="w-[160px] h-9">
                   <div className="flex items-center gap-2 text-muted-foreground">
@@ -349,39 +367,38 @@ export default function ComplianceCenter() {
           <table className="w-full text-sm text-left whitespace-nowrap">
             <thead className="bg-muted/30 text-muted-foreground text-xs font-medium border-b border-border/50 sticky top-0 z-10">
               <tr>
-                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('product_name')}>
-                  <div className="flex items-center">Product <SortIcon col="product_name" /></div>
-                </th>
+                <th className="px-6 py-3">Product ID</th>
+                <th className="px-6 py-3">Checked Date</th>
+                <th className="px-6 py-3">Product</th>
+                <th className="px-6 py-3">Category</th>
+                <th className="px-6 py-3">Region</th>
                 <th className="px-6 py-3">Violations</th>
-                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('status')}>
-                  <div className="flex items-center">Status <SortIcon col="status" /></div>
-                </th>
-                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('check_date')}>
-                  <div className="flex items-center">Checked <SortIcon col="check_date" /></div>
-                </th>
+                <th className="px-6 py-3">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50 bg-surface">
               {loading ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i} className="animate-pulse">
+                    <td className="px-6 py-4"><div className="h-3 bg-muted rounded w-12"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-24"></div></td>
                     <td className="px-6 py-4 flex items-center gap-2">
                       <div className="w-1.5 h-1.5 rounded-full bg-muted"></div>
                       <div className="h-4 bg-muted rounded w-32"></div>
                     </td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-24"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
                     <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-20"></div></td>
                     <td className="px-6 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-1.5">
-                        <div className="h-4 bg-muted rounded w-24"></div>
-                      </div>
-                    </td>
                   </tr>
                 ))
               ) : groupedProducts.map(p => {
                 const isExpanded = expandedRow === p.product_id
                 const isViolation = p.status === 'NON_COMPLIANT'
                 const isCritical = p.critical_count > 0
+                const productDetails = products.find(prod => prod.product_id === p.product_id)
+                const category = productDetails?.category || productDetails?.description || 'N/A'
+                const region = productDetails?.applicable_regions || 'Global'
 
                 return (
                   <React.Fragment key={p.product_id}>
@@ -390,10 +407,20 @@ export default function ComplianceCenter() {
                       className={`cursor-pointer transition-colors group ${isCritical ? 'bg-destructive/[0.03] hover:bg-destructive/[0.06]' : isViolation ? 'bg-destructive/[0.01] hover:bg-destructive/[0.03]' : 'hover:bg-muted/30'}`}
                     >
                       <td className="px-6 py-4">
+                        <div className="text-xs text-muted-foreground font-medium">#{p.product_id}</div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-sm font-medium text-foreground">{new Date(p.check_date).toLocaleDateString()}</div>
+                      </td>
+                      <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           {isCritical && <span className="w-1.5 h-1.5 rounded-full bg-destructive animate-pulse shrink-0" />}
                           <span className="font-medium text-foreground">{p.product_name}</span>
                         </div>
+                      </td>
+                      <td className="px-6 py-4 text-muted-foreground text-sm">{category}</td>
+                      <td className="px-6 py-4">
+                        <span className="text-xs font-medium text-muted-foreground">{region}</span>
                       </td>
                       <td className="px-6 py-4">
                         {p.rules.length > 0 ? (
@@ -405,15 +432,10 @@ export default function ComplianceCenter() {
                         )}
                       </td>
                       <td className="px-6 py-4"><StatusBadge status={p.status} /></td>
-                      <td className="px-6 py-4">
-                        <div className="text-muted-foreground text-sm">
-                          {new Date(p.check_date).toLocaleDateString()}
-                        </div>
-                      </td>
                     </tr>
                     {isExpanded && (
                       <tr className="bg-muted/10 border-b border-border">
-                        <td colSpan={4} className="p-0">
+                        <td colSpan={7} className="p-0">
                           {p.rules.length > 0 ? (
                             <div className="divide-y divide-border/50">
                               {p.rules.map((c: any) => (
@@ -488,7 +510,7 @@ export default function ComplianceCenter() {
                 )
               })}
               {groupedProducts.length === 0 && !loading && (
-                <tr><td colSpan={4} className="text-center py-16 text-muted-foreground">
+                <tr><td colSpan={7} className="text-center py-16 text-muted-foreground">
                   <ShieldCheck className="w-8 h-8 mx-auto mb-3 text-muted-foreground/30" />
                   <p className="text-sm font-medium">No records found for selected filters.</p>
                 </td></tr>

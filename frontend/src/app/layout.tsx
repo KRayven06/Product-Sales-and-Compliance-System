@@ -9,7 +9,7 @@ import { ThemeToggle } from "@/components/ThemeToggle"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "ComplyAI - Enterprise Product Sales & Compliance",
+  title: "Aegis Compliance",
   description: "Database-driven legal compliance system",
 }
 

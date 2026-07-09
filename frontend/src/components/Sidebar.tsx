@@ -31,9 +31,9 @@ export function Sidebar({ pathname, isAdmin }: { pathname: string, isAdmin: bool
       <div className={`h-16 flex items-center px-4 mb-2 shrink-0 ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
         <div className={`flex items-center gap-2 overflow-hidden transition-all duration-200 ${isCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
           <div className="flex items-center justify-center shrink-0 w-8 h-8">
-            <Shield className="w-6 h-6 text-foreground" strokeWidth={1.5} />
+            <Shield className="w-6 h-6 text-primary fill-primary" strokeWidth={1.5} />
           </div>
-          <span className="font-semibold text-base tracking-tight whitespace-nowrap">ComplyAI</span>
+          <span className="font-semibold text-base tracking-tight whitespace-nowrap">Aegis Compliance</span>
         </div>
         <button 
           onClick={toggleSidebar}
@@ -99,7 +99,7 @@ export function Sidebar({ pathname, isAdmin }: { pathname: string, isAdmin: bool
           <div className="absolute bottom-full left-4 right-4 mb-3 bg-popover border border-border rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200 z-50 min-w-[200px]">
             <div className="px-4 py-3 border-b border-border bg-muted/20">
               <p className="text-sm font-semibold text-foreground truncate">Admin User</p>
-              <p className="text-xs text-muted-foreground truncate mt-0.5">admin@complyai.com</p>
+              <p className="text-xs text-muted-foreground truncate mt-0.5">admin@aegiscompliance.com</p>
             </div>
             <div className="p-1.5">
               <Link href="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">

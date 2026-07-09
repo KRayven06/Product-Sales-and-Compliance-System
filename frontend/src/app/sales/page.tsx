@@ -72,10 +72,7 @@ export default function SalesHistoryPage() {
   const totalRevenue = sales.reduce((sum, s) => sum + parseFloat(s.total_amount || 0), 0)
   const avgOrder = sales.length > 0 ? totalRevenue / sales.length : 0
 
-  const SortIcon = ({ col }: { col: string }) => {
-    if (sortConfig.key !== col) return <ArrowUpDown className="w-3 h-3 ml-1 opacity-30" />
-    return sortConfig.direction === 'asc' ? <ChevronUp className="w-3 h-3 ml-1 text-primary" /> : <ChevronDown className="w-3 h-3 ml-1 text-primary" />
-  }
+
 
 
 
@@ -134,6 +131,27 @@ export default function SalesHistoryPage() {
           />
           <div className="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
             <div className="flex items-center gap-2">
+              <Select value={`${sortConfig.key}-${sortConfig.direction}`} onValueChange={(val) => {
+                const [key, direction] = val.split('-');
+                setSortConfig({ key, direction: direction as 'asc' | 'desc' });
+              }}>
+                <SelectTrigger className="min-w-[220px] w-auto h-9 whitespace-nowrap">
+                  <div className="flex items-center gap-2 text-muted-foreground">
+                    <ArrowUpDown className="w-3.5 h-3.5" />
+                    <SelectValue placeholder="Sort by..." />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sale_date-desc">Newest First</SelectItem>
+                  <SelectItem value="sale_date-asc">Oldest First</SelectItem>
+                  <SelectItem value="product_name-asc">Name (A-Z)</SelectItem>
+                  <SelectItem value="product_name-desc">Name (Z-A)</SelectItem>
+                  <SelectItem value="total_amount-desc">Amount (High to Low)</SelectItem>
+                  <SelectItem value="total_amount-asc">Amount (Low to High)</SelectItem>
+                  <SelectItem value="sale_id-asc">ID (Low to High)</SelectItem>
+                  <SelectItem value="sale_id-desc">ID (High to Low)</SelectItem>
+                </SelectContent>
+              </Select>
               <Select value={filterRegion} onValueChange={setFilterRegion}>
                 <SelectTrigger className="w-[160px] h-9">
                   <div className="flex items-center gap-2 text-muted-foreground">
@@ -156,21 +174,14 @@ export default function SalesHistoryPage() {
           <table className="w-full text-sm text-left whitespace-nowrap">
             <thead className="bg-muted/30 text-muted-foreground text-xs font-medium border-b border-border/50 sticky top-0 z-10">
               <tr>
-                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('sale_id')}>
-                  <div className="flex items-center">Sale ID <SortIcon col="sale_id" /></div>
-                </th>
-                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('sale_date')}>
-                  <div className="flex items-center">Date <SortIcon col="sale_date" /></div>
-                </th>
+                <th className="px-6 py-3">Sale ID</th>
+                <th className="px-6 py-3">Date</th>
                 <th className="px-6 py-3">Product Name</th>
                 <th className="px-6 py-3">Category</th>
                 <th className="px-6 py-3">Region</th>
-                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('sale_status')}>
-                  <div className="flex items-center">Status <SortIcon col="sale_status" /></div>
-                </th>
-                <th className="px-6 py-3 cursor-pointer hover:text-foreground transition-colors select-none" onClick={() => handleSort('total_amount')}>
-                  <div className="flex items-center">Amount <SortIcon col="total_amount" /></div>
-                </th>
+                <th className="px-6 py-3">Quantity</th>
+                <th className="px-6 py-3">Amount</th>
+                <th className="px-6 py-3">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50 bg-surface">
@@ -182,8 +193,9 @@ export default function SalesHistoryPage() {
                     <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-32"></div></td>
                     <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-20"></div></td>
                     <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
-                    <td className="px-6 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
+                    <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-12"></div></td>
                     <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
+                    <td className="px-6 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
                   </tr>
                 ))
               ) : filtered.map(s => (
@@ -191,14 +203,16 @@ export default function SalesHistoryPage() {
                   <td className="px-6 py-4 font-mono font-medium text-muted-foreground text-xs">#{s.sale_id}</td>
                   <td className="px-6 py-4">
                     <div className="font-medium text-foreground">{new Date(s.sale_date).toLocaleDateString()}</div>
-                    <div className="text-xs text-muted-foreground">{new Date(s.sale_date).toLocaleTimeString()}</div>
                   </td>
                   <td className="px-6 py-4">
-                    {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => (
-                      <div key={i} className="flex items-center mb-1 last:mb-0">
-                        <span className="text-sm font-medium">{p.trim()}</span>
-                      </div>
-                    )) : 'N/A'}
+                    {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => {
+                      const match = p.trim().match(/^(.*?)\s*\(x(\d+)\)$/);
+                      return (
+                        <div key={i} className="flex items-center mb-1 last:mb-0">
+                          <span className="text-sm font-medium">{match ? match[1] : p.trim()}</span>
+                        </div>
+                      )
+                    }) : 'N/A'}
                   </td>
                   <td className="px-6 py-4 text-sm text-muted-foreground">
                     {s.categories_sold ? s.categories_sold.split(',').map((c: string, i: number) => (
@@ -209,13 +223,23 @@ export default function SalesHistoryPage() {
                     <span className="text-xs font-medium text-muted-foreground">{s.sale_region || 'Global'}</span>
                   </td>
                   <td className="px-6 py-4">
-                    <StatusBadge status={s.sale_status} />
+                    {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => {
+                      const match = p.trim().match(/^(.*?)\s*\(x(\d+)\)$/);
+                      return (
+                        <div key={i} className="flex items-center mb-1 last:mb-0">
+                          <span className="text-sm text-muted-foreground tabular-nums font-medium">{match ? match[2] : '1'}</span>
+                        </div>
+                      )
+                    }) : 'N/A'}
                   </td>
                   <td className="px-6 py-4 font-medium text-foreground">${parseFloat(s.total_amount).toFixed(2)}</td>
+                  <td className="px-6 py-4">
+                    <StatusBadge status={s.sale_status} />
+                  </td>
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={7} className="text-center py-16 text-muted-foreground">
+                <tr><td colSpan={8} className="text-center py-16 text-muted-foreground">
                   <ShoppingCart className="w-8 h-8 mx-auto mb-3 text-muted-foreground/30" />
                   <p className="text-sm font-medium">No records found for selected filters</p>
                 </td></tr>

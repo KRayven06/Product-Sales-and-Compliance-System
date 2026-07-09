@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation"
 import { useToast } from "@/components/ui/toast"
 
 export default function LoginPage() {
-  const [email, setEmail] = useState('admin@complyai.com')
+  const [email, setEmail] = useState('admin@aegiscompliance.com')
   const [password, setPassword] = useState('hashed_pw_admin1')
   const [loading, setLoading] = useState(false)
   const { login, isAuthenticated } = useAuth()
@@ -58,9 +58,9 @@ export default function LoginPage() {
       <div className="w-full max-w-md p-8 relative z-10">
         <div className="flex flex-col items-center mb-10">
           <div className="w-16 h-16 bg-primary/10 rounded-2xl flex items-center justify-center mb-4 border border-primary/20 shadow-2xl shadow-primary/20 group hover:scale-110 transition-transform">
-            <Shield className="w-8 h-8 text-primary" />
+            <Shield className="w-8 h-8 text-primary fill-primary" />
           </div>
-          <h1 className="text-4xl font-black tracking-tight text-white mb-2">ComplyAI</h1>
+          <h1 className="text-4xl font-black tracking-tight text-white mb-2">Aegis Compliance</h1>
           <p className="text-slate-400 text-sm font-medium tracking-wide uppercase">Enterprise Governance Portal</p>
         </div>
 
@@ -73,7 +73,7 @@ export default function LoginPage() {
                 <Input 
                   id="email" 
                   type="email" 
-                  placeholder="admin@complyai.com" 
+                  placeholder="admin@aegiscompliance.com" 
                   value={email} 
                   onChange={e => setEmail(e.target.value)} 
                   required 
@@ -105,7 +105,7 @@ export default function LoginPage() {
             >
               {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : (
                 <span className="flex items-center justify-center gap-2">
-                  Sign In to ComplyAI <ArrowRight className="w-4 h-4" />
+                  Sign In to Aegis Compliance <ArrowRight className="w-4 h-4" />
                 </span>
               )}
             </Button>

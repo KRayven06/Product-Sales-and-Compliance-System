@@ -9,22 +9,30 @@ function getComplianceSummaryQuery() {
     SELECT 
       p.product_id, p.product_name, p.description, p.category, p.price, p.region_id, p.created_at,
       r.region_name as applicable_regions,
-      COUNT(DISTINCT cd.compliance_id) as rule_count,
-      SUM(CASE WHEN cd.status = 'NON_COMPLIANT' THEN 1 ELSE 0 END) as violations_count,
-      CASE
-        WHEN SUM(CASE WHEN cd.status = 'NON_COMPLIANT' THEN 1 ELSE 0 END) > 0 THEN 'NON_COMPLIANT'
-        WHEN COUNT(cd.compliance_id) = 0 THEN 'PENDING'
-        ELSE 'COMPLIANT'
-      END as compliance_status,
-      MAX(CASE WHEN cd.status = 'NON_COMPLIANT' AND c_rule.severity = 'CRITICAL' THEN 4
-               WHEN cd.status = 'NON_COMPLIANT' AND c_rule.severity = 'HIGH' THEN 3
-               WHEN cd.status = 'NON_COMPLIANT' AND c_rule.severity = 'MEDIUM' THEN 2
-               ELSE 1 END) as severity_level
+      COALESCE(ah.rules_evaluated, 0) as rule_count,
+      COALESCE(ah.violations_found, 0) as violations_count,
+      COALESCE(cr.status, 'PENDING') as compliance_status,
+      1 as severity_level
     FROM Product p
     LEFT JOIN Region r ON p.region_id = r.region_id
-    LEFT JOIN Compliance_Detail cd ON p.product_id = cd.product_id
-    LEFT JOIN Compliance_Rule c_rule ON cd.rule_id = c_rule.rule_id
-    GROUP BY p.product_id
+    LEFT JOIN (
+      SELECT cr1.product_id, cr1.status
+      FROM Compliance_Report cr1
+      INNER JOIN (
+          SELECT product_id, MAX(timestamp) as max_time
+          FROM Compliance_Report
+          GROUP BY product_id
+      ) cr2 ON cr1.product_id = cr2.product_id AND cr1.timestamp = cr2.max_time
+    ) cr ON p.product_id = cr.product_id
+    LEFT JOIN (
+      SELECT ah1.product_id, ah1.rules_evaluated, ah1.violations_found
+      FROM Analysis_History ah1
+      INNER JOIN (
+          SELECT product_id, MAX(timestamp) as max_time
+          FROM Analysis_History
+          GROUP BY product_id
+      ) ah2 ON ah1.product_id = ah2.product_id AND ah1.timestamp = ah2.max_time
+    ) ah ON p.product_id = ah.product_id
   `;
 }
 
@@ -59,31 +67,73 @@ export const getProductById = asyncHandler(async (req: Request, res: Response) =
 
   const product = productRows[0];
 
-  const [complianceRows] = await pool.query<mysql.RowDataPacket[]>(
-    `SELECT cd.*, c_rule.description, c_rule.severity, c_rule.condition_expression,
-            lk.law_name, lk.article, lk.citation, lk.engineering_fix, lk.requirement
-     FROM Compliance_Detail cd
-     JOIN Compliance_Rule c_rule ON cd.rule_id = c_rule.rule_id
-     JOIN Legal_Knowledge lk ON c_rule.law_id = lk.law_id
-     WHERE cd.product_id = ?
-     ORDER BY cd.check_date DESC`, [id]
+  // Fetch the latest compliance report
+  const [reportRows] = await pool.query<mysql.RowDataPacket[]>(
+    `SELECT * FROM Compliance_Report WHERE product_id = ? ORDER BY timestamp DESC LIMIT 1`, 
+    [id]
   );
+  
+  let report = null;
+  let complianceRows: any[] = [];
+  let violations: any[] = [];
+  let totalChecks = 0;
+  
+  if (reportRows.length > 0) {
+    report = reportRows[0];
+    
+    // Fetch violations for this report
+    const [violationRows] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT v.*, r.rule_name, r.severity, reg.name as regulation_name, c.clause_number as legal_reference, r.recommendation as recommended_fix
+      FROM Violation v
+      JOIN RKMS_Rule r ON v.rule_id = r.rule_id
+      JOIN RKMS_Requirement req ON r.req_id = req.req_id
+      JOIN RKMS_Clause c ON req.clause_id = c.clause_id
+      JOIN RKMS_Section s ON c.section_id = s.section_id
+      JOIN RKMS_Regulation_Version rv ON s.version_id = rv.version_id
+      JOIN RKMS_Regulation reg ON rv.regulation_id = reg.regulation_id
+      WHERE v.report_id = ?
+    `, [report.report_id]);
+    
+    violations = violationRows as any[];
+    
+    // Fetch total rules evaluated (laws * rules) -> simple approximation for now
+    const [ruleCountRows] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT COUNT(*) as cnt 
+      FROM RKMS_Rule r
+      JOIN RKMS_Requirement req ON r.req_id = req.req_id
+      JOIN RKMS_Clause c ON req.clause_id = c.clause_id
+      JOIN RKMS_Section s ON c.section_id = s.section_id
+      JOIN RKMS_Regulation_Version rv ON s.version_id = rv.version_id
+      JOIN RKMS_Regulation reg ON rv.regulation_id = reg.regulation_id
+      JOIN RKMS_Domain d ON reg.domain_id = d.domain_id
+      WHERE d.name = ?`, [product.category]);
+    totalChecks = ruleCountRows[0].cnt;
 
-  const violations = complianceRows.filter((c: any) => c.status === 'NON_COMPLIANT');
-  const totalChecks = complianceRows.length;
-  const avgConfidence = totalChecks > 0
-    ? complianceRows.reduce((sum: number, c: any) => sum + (parseFloat(c.confidence_score) || 0), 0) / totalChecks
-    : 100;
+    complianceRows = violations.map((v: any) => ({
+      status: 'NON_COMPLIANT',
+      description: v.reason,
+      severity: v.severity,
+      law_name: v.regulation_name,
+      engineering_fix: v.recommended_fix,
+      notes: v.missing_evidence
+    }));
+  }
 
-  let derivedStatus = 'COMPLIANT';
-  if (violations.some((v: any) => v.severity === 'CRITICAL')) derivedStatus = 'RESTRICTED';
-  else if (violations.length > 0) derivedStatus = 'WARNING';
+  const derivedStatus = report ? report.status : 'PENDING';
+  const avgConfidence = report ? report.score : 100;
 
   res.json({
     success: true,
     data: {
       product,
       compliance: complianceRows,
+      report: report ? {
+        status: report.status,
+        score: report.score,
+        violations: violations,
+        violationsCount: violations.length,
+        totalRules: totalChecks
+      } : null,
       summary: {
         status: derivedStatus,
         totalViolations: violations.length,
@@ -142,7 +192,38 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
       contains_tobacco: containsTobacco ? 1 : 0, extended_compliance_data: extendedComplianceData || {}
     };
 
-    const { finalStatus, complianceChecks } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
+    const { finalStatus, complianceChecks, report } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
+    
+    // Link Uploaded Documents to DB
+    const documentIds = extendedComplianceData?.documentIds || [];
+    if (documentIds.length > 0) {
+      await connection.query(
+        'UPDATE Document SET product_id = ? WHERE document_id IN (?)',
+        [productId, documentIds]
+      );
+    }
+
+    // Save Compliance Report
+    const [reportResult] = await connection.query<mysql.ResultSetHeader>(
+      'INSERT INTO Compliance_Report (product_id, status, score) VALUES (?, ?, ?)',
+      [productId, report.status, report.score]
+    );
+    const reportId = reportResult.insertId;
+
+    // Save Violations
+    for (const v of report.violations) {
+      await connection.query(
+        'INSERT INTO Violation (report_id, rule_id, reason, missing_evidence) VALUES (?, ?, ?, ?)',
+        [reportId, v.ruleId, v.description, v.missingEvidence || null]
+      );
+    }
+
+    // Save Analysis History
+    await connection.query(
+      'INSERT INTO Analysis_History (product_id, status, score, rules_evaluated, violations_found) VALUES (?, ?, ?, ?, ?)',
+      [productId, report.status, report.score, report.totalRules, report.violationsCount]
+    );
+
     await connection.commit();
 
     res.json({ 
@@ -195,7 +276,38 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
     }
     const productRow = updated[0];
 
-    const { finalStatus, complianceChecks, confidence_score } = await evaluateCompliance(connection, parseInt(id), productRow.region_id, productRow);
+    const { finalStatus, complianceChecks, confidence_score, report } = await evaluateCompliance(connection, parseInt(id), productRow.region_id, productRow);
+    
+    // Link Uploaded Documents to DB (if new ones were provided)
+    const documentIds = extendedComplianceData?.documentIds || [];
+    if (documentIds.length > 0) {
+      await connection.query(
+        'UPDATE Document SET product_id = ? WHERE document_id IN (?)',
+        [id, documentIds]
+      );
+    }
+
+    // Save Compliance Report
+    const [reportResult] = await connection.query<mysql.ResultSetHeader>(
+      'INSERT INTO Compliance_Report (product_id, status, score) VALUES (?, ?, ?)',
+      [id, report.status, report.score]
+    );
+    const reportId = reportResult.insertId;
+
+    // Save Violations
+    for (const v of report.violations) {
+      await connection.query(
+        'INSERT INTO Violation (report_id, rule_id, reason, missing_evidence) VALUES (?, ?, ?, ?)',
+        [reportId, v.ruleId, v.description, v.missingEvidence || null]
+      );
+    }
+
+    // Save Analysis History
+    await connection.query(
+      'INSERT INTO Analysis_History (product_id, status, score, rules_evaluated, violations_found) VALUES (?, ?, ?, ?, ?)',
+      [id, report.status, report.score, report.totalRules, report.violationsCount]
+    );
+
     await connection.commit();
 
     res.json({

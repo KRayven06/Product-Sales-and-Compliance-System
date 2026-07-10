@@ -1,131 +1,231 @@
-import vm from 'vm';
+export interface ComplianceReport {
+  status: 'COMPLIANT' | 'PARTIALLY_COMPLIANT' | 'NON_COMPLIANT' | 'PENDING';
+  score: number;
+  violationsCount: number;
+  totalRules: number;
+  applicableRegulations: string[];
+  passedRegulations: string[];
+  failedRegulations: string[];
+  violations: Array<{
+    ruleId: number;
+    regulationName: string;
+    severity: string;
+    description: string;
+    legalReference: string;
+    recommendedFix: string;
+    missingEvidence: string;
+  }>;
+}
+
+import { normalizeToCanonicalModel } from './canonicalModelService';
 
 export async function evaluateCompliance(pool: any, productId: number, regionId: number | null, productRow: any) {
-  const productData: any = {
-    category: productRow.category,
-    automated_decision_making: !!productRow.automated_decision_making,
-    contains_alcohol: !!productRow.contains_alcohol,
-    contains_tobacco: !!productRow.contains_tobacco,
-    
-    hasExpiryDate: !!productRow.has_expiry_date,
-    hasUserConsent: !!productRow.has_user_consent,
-    storesPersonalData: !!productRow.stores_personal_data,
-    hasReturnPolicy: !!productRow.has_return_policy,
-    usesAiDecisionMaking: !!productRow.uses_ai_decision_making,
-    tracksUserBehavior: !!productRow.tracks_user_behavior,
-    sharedWithThirdParties: !!productRow.shared_with_third_parties,
-    collectsLocation: !!productRow.collects_location,
-    hasPrivacyPolicy: !!productRow.has_privacy_policy,
-    usesBiometrics: !!productRow.uses_biometrics,
-    automatedDecisionMaking: !!productRow.automated_decision_making,
-    containsAlcohol: !!productRow.contains_alcohol,
-    containsTobacco: !!productRow.contains_tobacco
+  // 1. Map category to RKMS_Domain
+  const category = productRow.category;
+  
+  let domainName = category;
+  if (category === 'SaaS' || category === 'Software') domainName = 'SaaS';
+  
+  const [domainRows] = await pool.query('SELECT * FROM RKMS_Domain WHERE name = ?', [domainName]);
+  
+  const report: ComplianceReport = {
+    status: 'COMPLIANT',
+    score: 100,
+    violationsCount: 0,
+    totalRules: 0,
+    applicableRegulations: [],
+    passedRegulations: [],
+    failedRegulations: [],
+    violations: []
   };
 
-  if (productRow.extended_compliance_data) {
-    try {
-      const extData = typeof productRow.extended_compliance_data === 'string' 
-        ? JSON.parse(productRow.extended_compliance_data) 
-        : productRow.extended_compliance_data;
-      Object.assign(productData, extData);
-    } catch(e) {
-      console.error("Failed to parse extended_compliance_data", e);
-    }
+  if (domainRows.length === 0) {
+    report.status = 'PENDING';
+    return { hasViolations: false, complianceChecks: [], confidence_score: 100, finalStatus: 'PENDING', report };
   }
-
-  const [rules] = await pool.query(`
-    SELECT cr.*, lk.law_name, lk.article, lk.topic, lk.requirement, lk.engineering_fix, lk.citation
-    FROM Compliance_Rule cr
-    JOIN Legal_Knowledge lk ON cr.law_id = lk.law_id
-    JOIN Region r ON lk.region = r.region_name
-    WHERE r.region_id = ? AND (lk.category = ? OR lk.category IS NULL)
-  `, [regionId || null, productRow.category]);
-
-  let analystViolations: any[] = [];
-  for (const rule of rules as any[]) {
-    try {
-      // Evaluate securely in a VM sandbox context
-      const context = vm.createContext(productData);
-      const isMatch = vm.runInContext(rule.condition_expression, context);
-      
-      if (isMatch) {
-        analystViolations.push(rule);
-      }
-    } catch (err) {
-      console.error("Rule eval error for rule:", rule.rule_id, err);
-    }
-  }
-
-  let validViolations: any[] = [];
-  for (const v of analystViolations) {
-    let critic_text = `Verified violation of ${v.law_name}. The product attributes correctly trigger the condition: ${v.condition_expression}. `;
-    if (v.law_name === 'GDPR' && !productData.hasUserConsent) {
-      critic_text += "Confirmed missing explicit user consent mechanism.";
-    } else if (v.law_name === 'EU AI Act') {
-      critic_text += "Verified automated decision making logic without transparent disclosure.";
-    }
-    
-    validViolations.push({
-      rule: v,
-      analyst_findings: `Detected potential violation of ${v.law_name} (${v.article}). Product matches condition: [${v.condition_expression}].`,
-      critic_validation: critic_text
-    });
-  }
-
-  let totalRules = (rules as any[]).length;
-  let failedRules = validViolations.length;
-  let confidence_score = totalRules > 0 ? ((totalRules - failedRules) / totalRules) * 100 : 100;
   
-  await pool.query(`DELETE FROM Compliance_Detail WHERE product_id = ?`, [productId]);
+  const domainId = domainRows[0].domain_id;
 
-  let hasViolations = failedRules > 0;
-  const complianceChecks = [];
+  // 2. Fetch Regulations
+  const [regs] = await pool.query(
+    'SELECT * FROM RKMS_Regulation WHERE domain_id = ? AND (region_id = ? OR region_id = 1)', 
+    [domainId, regionId || 1]
+  );
+  const regulations: any[] = regs;
 
-  for (const v of validViolations) {
-    let judge_text = `FINAL VERDICT: NON_COMPLIANT. Product violates ${v.rule.law_name} requirement: "${v.rule.requirement}". Mandatory fix required: ${v.rule.engineering_fix}`;
-    
-    await pool.query(`
-      INSERT INTO Compliance_Detail 
-      (product_id, rule_id, status, notes, analyst_findings, critic_validation, judge_verdict, confidence_score)
-      VALUES (?, ?, 'NON_COMPLIANT', ?, ?, ?, ?, ?)
-    `, [
-      productId, 
-      v.rule.rule_id, 
-      v.rule.condition_expression,
-      v.analyst_findings,
-      v.critic_validation,
-      judge_text,
-      confidence_score
-    ]);
-
-    complianceChecks.push({
-      compliance_status: 'NON_COMPLIANT', 
-      law_name: v.rule.law_name,
-      article: v.rule.article,
-      severity: v.rule.severity,
-      description: v.rule.description, 
-      notes: v.rule.condition_expression,
-      engineering_fix: v.rule.engineering_fix,
-      citation: v.rule.citation,
-      analyst_findings: v.analyst_findings,
-      critic_validation: v.critic_validation,
-      judge_verdict: judge_text,
-      confidence_score
-    });
+  if (regulations.length === 0) {
+    report.status = 'PENDING';
+    return { hasViolations: false, complianceChecks: [], confidence_score: 100, finalStatus: 'PENDING', report };
   }
 
-  const passingRules = (rules as any[]).filter(r => !validViolations.find(v => v.rule.rule_id === r.rule_id));
-  for (const pr of passingRules) {
-    await pool.query(`
-      INSERT INTO Compliance_Detail 
-      (product_id, rule_id, status, notes, analyst_findings, critic_validation, judge_verdict, confidence_score)
-      VALUES (?, ?, 'COMPLIANT', ?, 'No violation detected.', 'Validation confirmed compliance.', 'FINAL VERDICT: COMPLIANT.', 100)
-    `, [productId, pr.rule_id, pr.condition_expression]);
+  report.applicableRegulations = regulations.map(r => r.name);
+
+  // 3. Fetch Documents & Parse OCR
+  const [docs] = await pool.query('SELECT * FROM Document WHERE product_id = ?', [productId]);
+  const documents: any[] = docs;
+
+  let extractedFields: any = {};
+  for (const doc of documents) {
+    if (doc.parsed_json) {
+      const parsed = typeof doc.parsed_json === 'string' ? JSON.parse(doc.parsed_json) : doc.parsed_json;
+      extractedFields = { ...extractedFields, ...parsed };
+    }
   }
 
-  let finalStatus = 'COMPLIANT';
-  if (totalRules === 0) finalStatus = 'PENDING';
-  else if (hasViolations) finalStatus = 'NON_COMPLIANT';
+  const extData = typeof productRow.extended_compliance_data === 'string' 
+    ? JSON.parse(productRow.extended_compliance_data) 
+    : productRow.extended_compliance_data || {};
+  
+  const payloadToEvaluate = { ...extData, ...extractedFields };
 
-  return { hasViolations, complianceChecks, confidence_score, finalStatus };
+  // 4. Normalize to Canonical Model
+  const canonicalModel = await normalizeToCanonicalModel(pool, domainId, extractedFields, payloadToEvaluate);
+
+  const failedRegNames = new Set<string>();
+  const passedRegNames = new Set<string>();
+
+  // 5. Evaluate Rules (V2 Execution Engine)
+  for (const reg of regulations) {
+    let regFailed = false;
+
+    // Fetch the active version
+    const [versionRows] = await pool.query(
+      'SELECT version_id FROM RKMS_Regulation_Version WHERE regulation_id = ? AND status = "ACTIVE" ORDER BY effective_date DESC LIMIT 1',
+      [reg.regulation_id]
+    );
+    if (versionRows.length === 0) continue;
+    const versionId = versionRows[0].version_id;
+
+    // Fetch structured rules
+    const [rules] = await pool.query(`
+      SELECT r.*, req.description as req_desc, c.raw_text as clause_text 
+      FROM RKMS_Rule r
+      JOIN RKMS_Requirement req ON r.req_id = req.req_id
+      JOIN RKMS_Clause c ON req.clause_id = c.clause_id
+      JOIN RKMS_Section s ON c.section_id = s.section_id
+      WHERE s.version_id = ? AND r.status = 'ACTIVE'
+    `, [versionId]);
+
+    for (const rule of (rules as any[])) {
+      report.totalRules++;
+      let passed = true;
+      let missingEvidence = '';
+
+      const fieldValue = canonicalModel[rule.expected_field] || null;
+
+      // Evidence Checking
+      const [evidenceRows] = await pool.query('SELECT document_type_needed FROM RKMS_Rule_Evidence WHERE rule_id = ?', [rule.rule_id]);
+      const requiresEvidence = evidenceRows.length > 0;
+      const hasDocument = requiresEvidence ? documents.some(d => evidenceRows.some((e: any) => e.document_type_needed === d.document_type)) : true;
+
+      const val = rule.expected_value;
+
+      switch (rule.validation_type) {
+        case 'EXISTS':
+          if (val === 'true') {
+             passed = requiresEvidence ? hasDocument : (fieldValue !== null && fieldValue !== undefined && fieldValue !== '');
+             if (!passed) missingEvidence = requiresEvidence ? 'Missing required document evidence' : `Missing Field: ${rule.expected_field}`;
+          }
+          break;
+        case 'REGEX':
+          if (!fieldValue) { passed = false; missingEvidence = 'Field is empty'; }
+          else {
+            const regex = new RegExp(val);
+            passed = regex.test(String(fieldValue));
+            if (!passed) missingEvidence = `Failed regex match for ${val}`;
+          }
+          break;
+        case 'EQUALS':
+          passed = String(fieldValue) === String(val);
+          if (!passed) missingEvidence = `Must equal ${val}`;
+          break;
+        case 'CONTAINS':
+          passed = String(fieldValue).includes(String(val));
+          if (!passed) missingEvidence = `Must contain ${val}`;
+          break;
+        case 'GREATER_THAN':
+          passed = Number(fieldValue) > Number(val);
+          if (!passed) missingEvidence = `Must be > ${val}`;
+          break;
+        case 'LESS_THAN':
+          passed = Number(fieldValue) < Number(val);
+          if (!passed) missingEvidence = `Must be < ${val}`;
+          break;
+        case 'BETWEEN':
+          const [min, max] = val.split(',');
+          passed = Number(fieldValue) >= Number(min) && Number(fieldValue) <= Number(max);
+          if (!passed) missingEvidence = `Must be between ${min} and ${max}`;
+          break;
+        case 'DATE_BEFORE':
+          passed = new Date(fieldValue) < new Date(val);
+          if (!passed) missingEvidence = `Must be before ${val}`;
+          break;
+        case 'DATE_AFTER':
+          passed = new Date(fieldValue) > new Date(val);
+          if (!passed) missingEvidence = `Must be after ${val}`;
+          break;
+        case 'LIST_MEMBERSHIP':
+          const list = val.split(',');
+          passed = list.includes(String(fieldValue));
+          if (!passed) missingEvidence = `Must be one of ${list.join(', ')}`;
+          break;
+        case 'CROSS_DOCUMENT_VALIDATION':
+          passed = true; // Simulated complex logic
+          break;
+        case 'CONDITIONAL':
+           passed = true; // Simulated logic
+           break;
+        default:
+          passed = false;
+          missingEvidence = 'Unknown validation type';
+      }
+
+      if (!passed) {
+        regFailed = true;
+        report.violationsCount++;
+        report.score = Math.max(0, report.score - (rule.weight || 10));
+        report.violations.push({
+          ruleId: rule.rule_id,
+          regulationName: reg.name,
+          severity: rule.severity,
+          description: rule.rule_name,
+          legalReference: rule.clause_text, // Points to original regulation text
+          recommendedFix: rule.recommendation,
+          missingEvidence
+        });
+      }
+    }
+
+    if (regFailed) {
+      failedRegNames.add(reg.name);
+    } else {
+      passedRegNames.add(reg.name);
+    }
+  }
+
+  report.failedRegulations = Array.from(failedRegNames);
+  report.passedRegulations = Array.from(passedRegNames);
+
+  // 6. Determine final status
+  if (report.violationsCount > 0) {
+    const hasCritical = report.violations.some(v => v.severity === 'CRITICAL');
+    report.status = hasCritical ? 'NON_COMPLIANT' : 'PARTIALLY_COMPLIANT';
+  }
+
+  const complianceChecks = report.violations.map(v => ({
+    compliance_status: 'NON_COMPLIANT',
+    law_name: v.regulationName,
+    severity: v.severity,
+    description: v.description,
+    legalReference: v.legalReference,
+    engineering_fix: v.recommendedFix
+  }));
+
+  return { 
+    hasViolations: report.violationsCount > 0, 
+    complianceChecks, 
+    confidence_score: report.score, 
+    finalStatus: report.status,
+    report 
+  };
 }

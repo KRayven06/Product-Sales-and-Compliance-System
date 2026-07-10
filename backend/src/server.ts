@@ -4,6 +4,7 @@ import { initDb, closeDb } from './database/connection'
 import apiRoutes from './routes/api'
 import { errorHandler } from './middlewares/errorHandler'
 
+console.log("RESTARTING SERVER TO FIX DB SCHEMA FOREIGN KEY CHECKS!");
 console.log('[Server] Booting up...');
 
 const app = express()

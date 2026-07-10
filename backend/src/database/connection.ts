@@ -40,10 +40,14 @@ export async function initDb(): Promise<mysql.Pool> {
     await initConnection.query(`CREATE DATABASE IF NOT EXISTS ${dbConfig.database}`)
     await initConnection.query(`USE ${dbConfig.database}`)
 
-    // Check if tables already exist to prevent wiping data on every server restart
+    // Check if tables already exist to prevent wiping data on every server restart..
     const [tables] = await initConnection.query<mysql.RowDataPacket[]>("SHOW TABLES LIKE 'Region'")
     
-    if (tables.length === 0) {
+    const resetFile = path.join(process.cwd(), 'FORCE_RESET');
+    const forceReset = fs.existsSync(resetFile);
+    
+    if (tables.length === 0 || forceReset) {
+      console.log("REBUILDING DATABASE SCHEMA AND SEED...");
       // Execute schema (creates DB and tables)
       const SCHEMA_PATH = path.join(__dirname, '..', '..', 'database', 'schema.sql')
       const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf-8')
@@ -74,10 +78,15 @@ export async function initDb(): Promise<mysql.Pool> {
     // Execute seed if table Region is empty
     await initConnection.query(`USE ${dbConfig.database}`)
     const [rows] = await initConnection.query<mysql.RowDataPacket[]>('SELECT COUNT(*) as count FROM Region')
-    if (rows[0].count === 0) {
+    if (rows[0].count === 0 || forceReset) {
+      console.log("RUNNING DATABASE SEED...");
       const SEED_PATH = path.join(__dirname, '..', '..', 'database', 'seed.sql')
       const seedSql = fs.readFileSync(SEED_PATH, 'utf-8')
       await initConnection.query(seedSql)
+      
+      if (forceReset) {
+        fs.unlinkSync(resetFile);
+      }
       console.log('[DB] Initial data seeded successfully.')
     }
 
@@ -88,8 +97,10 @@ export async function initDb(): Promise<mysql.Pool> {
     console.log('[DB] MySQL connection pool established.')
 
     return pool
-  } catch (error) {
-    console.error('[DB] Failed to initialize database:', error)
+  } catch (error: any) {
+    console.error('Error initializing database:')
+    console.error('SQL Message:', error.sqlMessage)
+    console.error('SQL Code:', error.code)
     throw error
   }
 }

@@ -2,10 +2,12 @@ import { Router } from 'express';
 import { login } from '../controllers/authController';
 import { getProducts, getProductById, createProduct, updateProduct } from '../controllers/productController';
 import { getSales, createSale } from '../controllers/saleController';
-import { getComplianceRecords, getComplianceCoverage } from '../controllers/complianceController';
+import { getComplianceRecords, getComplianceCoverage, getExplanation } from '../controllers/complianceController';
 import { getDashboardSummary, getGraphData } from '../controllers/dashboardController';
 import { getRegions } from '../controllers/regionController';
+import { uploadDocument, upload } from '../controllers/uploadController';
 import { protect, adminOnly } from '../middlewares/authMiddleware';
+import { uploadRegulationPdf, getDrafts, approveDraft } from '../controllers/rkmsController';
 
 const router = Router();
 
@@ -18,6 +20,7 @@ router.post('/login', login);
 // Ideally: router.use(protect);
 
 router.get('/regions', getRegions);
+router.post('/upload', upload.single('file'), uploadDocument);
 
 // Dashboard
 router.get('/dashboard-summary', getDashboardSummary);
@@ -35,9 +38,15 @@ router.put('/product/:id', updateProduct);
 // Compliance
 router.get('/compliance', getComplianceRecords);
 router.get('/compliance/coverage', getComplianceCoverage);
+router.get('/compliance/explanation/:violationId', getExplanation);
 
 // Sales
 router.get('/sales', getSales);
 router.post('/sale', createSale);
+
+// RKMS
+router.post('/rkms/ingest', uploadRegulationPdf);
+router.get('/rkms/drafts', getDrafts);
+router.post('/rkms/approve/:draftId', approveDraft);
 
 export default router;

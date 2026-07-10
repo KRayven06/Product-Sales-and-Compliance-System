@@ -4,6 +4,8 @@
 CREATE DATABASE IF NOT EXISTS complyai_db;
 USE complyai_db;
 
+SET FOREIGN_KEY_CHECKS = 0;
+
 -- Drop triggers if exist
 DROP TRIGGER IF EXISTS trg_product_insert;
 DROP TRIGGER IF EXISTS trg_product_update;
@@ -11,9 +13,22 @@ DROP TRIGGER IF EXISTS trg_sale_product_quantity;
 
 -- Drop tables if exist to allow clean initialization
 DROP TABLE IF EXISTS Audit_Log;
-DROP TABLE IF EXISTS Compliance_Detail;
+DROP TABLE IF EXISTS Analysis_History;
+DROP TABLE IF EXISTS Violation;
+DROP TABLE IF EXISTS Compliance_Report;
+DROP TABLE IF EXISTS Document;
+DROP TABLE IF EXISTS RKMS_Rule_Evidence;
+DROP TABLE IF EXISTS RKMS_Rule;
+DROP TABLE IF EXISTS RKMS_Requirement;
+DROP TABLE IF EXISTS RKMS_Clause;
+DROP TABLE IF EXISTS RKMS_Section;
+DROP TABLE IF EXISTS RKMS_Regulation_Version;
+DROP TABLE IF EXISTS RKMS_Regulation;
+DROP TABLE IF EXISTS Canonical_Field_Mapping;
+DROP TABLE IF EXISTS Regulation_Draft;
+DROP TABLE IF EXISTS RKMS_Domain;
 DROP TABLE IF EXISTS Compliance_Rule;
-DROP TABLE IF EXISTS Legal_Knowledge;
+DROP TABLE IF EXISTS Regulation;
 DROP TABLE IF EXISTS Sale_Product;
 DROP TABLE IF EXISTS Sale;
 DROP TABLE IF EXISTS Product;
@@ -104,45 +119,167 @@ CREATE TABLE Sale_Product (
     FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE RESTRICT
 );
 
--- 8. Legal_Knowledge
-CREATE TABLE Legal_Knowledge (
-    law_id INT AUTO_INCREMENT PRIMARY KEY,
-    law_name VARCHAR(255) NOT NULL,
-    region VARCHAR(100) NOT NULL,
-    category VARCHAR(100), -- New: Links law to industry category
-    article VARCHAR(100),
-    topic VARCHAR(255),
-    requirement TEXT,
-    violation_conditions JSON,
-    severity VARCHAR(50),
-    engineering_fix TEXT,
-    citation TEXT
+-- 8. RKMS_Domain
+CREATE TABLE RKMS_Domain (
+    domain_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE
 );
 
--- 9. Compliance_Rule
-CREATE TABLE Compliance_Rule (
-    rule_id INT AUTO_INCREMENT PRIMARY KEY,
-    law_id INT NOT NULL,
-    condition_expression TEXT,
-    severity VARCHAR(50),
+-- 9. RKMS_Regulation
+CREATE TABLE RKMS_Regulation (
+    regulation_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    authority VARCHAR(255),
+    domain_id INT NOT NULL,
+    region_id INT NOT NULL,
+    FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE,
+    FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE CASCADE
+);
+
+-- 9a. RKMS_Regulation_Version
+CREATE TABLE RKMS_Regulation_Version (
+    version_id INT AUTO_INCREMENT PRIMARY KEY,
+    regulation_id INT NOT NULL,
+    version_string VARCHAR(50) NOT NULL,
+    publication_date DATE,
+    effective_date DATE,
+    status VARCHAR(50) DEFAULT 'ACTIVE',
+    pdf_s3_url TEXT,
+    document_hash VARCHAR(255),
+    superseded_by INT,
+    language VARCHAR(50) DEFAULT 'en',
+    FOREIGN KEY (regulation_id) REFERENCES RKMS_Regulation(regulation_id) ON DELETE CASCADE,
+    FOREIGN KEY (superseded_by) REFERENCES RKMS_Regulation_Version(version_id) ON DELETE SET NULL
+);
+
+-- 9b. RKMS_Section
+CREATE TABLE RKMS_Section (
+    section_id INT AUTO_INCREMENT PRIMARY KEY,
+    version_id INT NOT NULL,
+    section_number VARCHAR(50),
+    title VARCHAR(255),
+    raw_text TEXT,
+    FOREIGN KEY (version_id) REFERENCES RKMS_Regulation_Version(version_id) ON DELETE CASCADE
+);
+
+-- 9c. RKMS_Clause
+CREATE TABLE RKMS_Clause (
+    clause_id INT AUTO_INCREMENT PRIMARY KEY,
+    section_id INT NOT NULL,
+    clause_number VARCHAR(50),
+    raw_text TEXT,
+    FOREIGN KEY (section_id) REFERENCES RKMS_Section(section_id) ON DELETE CASCADE
+);
+
+-- 9d. RKMS_Requirement
+CREATE TABLE RKMS_Requirement (
+    req_id INT AUTO_INCREMENT PRIMARY KEY,
+    clause_id INT NOT NULL,
     description TEXT,
-    FOREIGN KEY (law_id) REFERENCES Legal_Knowledge(law_id) ON DELETE CASCADE
+    FOREIGN KEY (clause_id) REFERENCES RKMS_Clause(clause_id) ON DELETE CASCADE
 );
 
--- 10. Compliance_Detail
-CREATE TABLE Compliance_Detail (
-    compliance_id INT AUTO_INCREMENT PRIMARY KEY,
-    product_id INT NOT NULL,
+-- 9e. RKMS_Rule
+CREATE TABLE RKMS_Rule (
+    rule_id INT AUTO_INCREMENT PRIMARY KEY,
+    req_id INT NOT NULL,
+    rule_name VARCHAR(255),
+    description TEXT,
+    expected_field VARCHAR(100),
+    validation_type VARCHAR(50),
+    expected_value TEXT,
+    severity VARCHAR(50),
+    weight INT DEFAULT 10,
+    recommendation TEXT,
+    status VARCHAR(50) DEFAULT 'ACTIVE',
+    FOREIGN KEY (req_id) REFERENCES RKMS_Requirement(req_id) ON DELETE CASCADE
+);
+
+-- 9f. RKMS_Rule_Evidence
+CREATE TABLE RKMS_Rule_Evidence (
+    evidence_id INT AUTO_INCREMENT PRIMARY KEY,
     rule_id INT NOT NULL,
-    status ENUM('COMPLIANT', 'NON_COMPLIANT', 'PENDING') NOT NULL DEFAULT 'PENDING',
-    check_date TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    notes TEXT,
-    analyst_findings TEXT,
-    critic_validation TEXT,
-    judge_verdict TEXT,
-    confidence_score DECIMAL(5,2),
-    FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE,
-    FOREIGN KEY (rule_id) REFERENCES Compliance_Rule(rule_id) ON DELETE CASCADE
+    document_type_needed VARCHAR(100),
+    FOREIGN KEY (rule_id) REFERENCES RKMS_Rule(rule_id) ON DELETE CASCADE
+);
+
+-- 9g. Canonical_Field_Mapping
+CREATE TABLE Canonical_Field_Mapping (
+    mapping_id INT AUTO_INCREMENT PRIMARY KEY,
+    raw_textract_key VARCHAR(255) NOT NULL,
+    canonical_field VARCHAR(255) NOT NULL,
+    domain_id INT NOT NULL,
+    FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE
+);
+
+-- 9h. Regulation_Draft
+CREATE TABLE Regulation_Draft (
+    draft_id INT AUTO_INCREMENT PRIMARY KEY,
+    domain_id INT NOT NULL,
+    region_id INT NOT NULL,
+    regulation_name VARCHAR(255),
+    version_string VARCHAR(50),
+    pdf_s3_url TEXT,
+    extracted_json JSON,
+    status VARCHAR(50) DEFAULT 'PENDING',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE,
+    FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE CASCADE
+);
+
+-- 10. Document
+CREATE TABLE Document (
+    document_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NULL,
+    document_type VARCHAR(100),
+    original_filename VARCHAR(255),
+    mime_type VARCHAR(100),
+    file_size INT,
+    s3_bucket VARCHAR(255),
+    s3_key VARCHAR(255),
+    s3_url TEXT,
+    uploaded_by INT NULL,
+    status ENUM('UPLOADING', 'UPLOADED', 'PENDING_EXTRACTION', 'OCR_IN_PROGRESS', 'OCR_COMPLETED', 'NORMALIZED', 'VALIDATED', 'COMPLIANCE_ANALYZED', 'FAILED') DEFAULT 'UPLOADED',
+    parsed_json JSON,
+    textract_job_id VARCHAR(255),
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_doc_prod FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE
+);
+
+-- 11. Compliance_Report
+CREATE TABLE Compliance_Report (
+    report_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    score DECIMAL(5,2),
+    status ENUM('COMPLIANT', 'NON_COMPLIANT', 'PARTIALLY_COMPLIANT', 'PENDING') NOT NULL DEFAULT 'PENDING',
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_cr_prod FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE
+);
+
+-- 12. Violation
+CREATE TABLE Violation (
+    violation_id INT AUTO_INCREMENT PRIMARY KEY,
+    report_id INT NOT NULL,
+    rule_id INT NOT NULL,
+    reason TEXT,
+    missing_evidence TEXT,
+    CONSTRAINT fk_v_report FOREIGN KEY (report_id) REFERENCES Compliance_Report(report_id) ON DELETE CASCADE,
+    CONSTRAINT fk_v_rule FOREIGN KEY (rule_id) REFERENCES RKMS_Rule(rule_id) ON DELETE CASCADE
+);
+
+-- 13. Analysis_History
+CREATE TABLE Analysis_History (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    report_id INT,
+    status VARCHAR(50),
+    score DECIMAL(5,2),
+    rules_evaluated INT,
+    violations_found INT,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    changes_summary JSON,
+    CONSTRAINT fk_ah_product FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE,
+    CONSTRAINT fk_ah_report FOREIGN KEY (report_id) REFERENCES Compliance_Report(report_id) ON DELETE CASCADE
 );
 
 -- 10. Audit_Log
@@ -191,3 +328,5 @@ BEGIN
     END IF;
 END //
 DELIMITER ;
+
+SET FOREIGN_KEY_CHECKS = 1;

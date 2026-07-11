@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS Audit_Log;
 DROP TABLE IF EXISTS Analysis_History;
 DROP TABLE IF EXISTS Violation;
 DROP TABLE IF EXISTS Compliance_Report;
+DROP TABLE IF EXISTS OCR_JOB;
 DROP TABLE IF EXISTS Document;
 DROP TABLE IF EXISTS RKMS_Rule_Evidence;
 DROP TABLE IF EXISTS RKMS_Rule;
@@ -240,10 +241,36 @@ CREATE TABLE Document (
     s3_url TEXT,
     uploaded_by INT NULL,
     status ENUM('UPLOADING', 'UPLOADED', 'PENDING_EXTRACTION', 'OCR_IN_PROGRESS', 'OCR_COMPLETED', 'NORMALIZED', 'VALIDATED', 'COMPLIANCE_ANALYZED', 'FAILED') DEFAULT 'UPLOADED',
-    parsed_json JSON,
+    
+    -- OCR Tracking
+    ocr_status ENUM('NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'FAILED') DEFAULT 'NOT_STARTED',
+    raw_ocr_s3_key VARCHAR(255) NULL,
+    page_count INT DEFAULT 0,
+    blocks_count INT DEFAULT 0,
+    tables_count INT DEFAULT 0,
+    forms_count INT DEFAULT 0,
+    words_count INT DEFAULT 0,
+    confidence_average DECIMAL(5,2) NULL,
     textract_job_id VARCHAR(255),
+    
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_doc_prod FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE
+);
+
+-- 10a. OCR_JOB
+CREATE TABLE OCR_JOB (
+    job_id INT AUTO_INCREMENT PRIMARY KEY,
+    document_id INT NOT NULL,
+    status ENUM('PENDING', 'RUNNING', 'COMPLETED', 'FAILED') DEFAULT 'PENDING',
+    started_at TIMESTAMP NULL,
+    finished_at TIMESTAMP NULL,
+    duration INT NULL,
+    error_message TEXT,
+    textract_job_id VARCHAR(255),
+    pages_processed INT DEFAULT 0,
+    retry_count INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ocr_job_doc FOREIGN KEY (document_id) REFERENCES Document(document_id) ON DELETE CASCADE
 );
 
 -- 11. Compliance_Report

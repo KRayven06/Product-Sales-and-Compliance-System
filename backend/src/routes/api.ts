@@ -8,6 +8,7 @@ import { getRegions } from '../controllers/regionController';
 import { uploadDocument, upload } from '../controllers/uploadController';
 import { protect, adminOnly } from '../middlewares/authMiddleware';
 import { uploadRegulationPdf, getDrafts, approveDraft } from '../controllers/rkmsController';
+import { getDocumentMetadata, getDocumentJson, extractDocumentManual } from '../controllers/documentController';
 
 const router = Router();
 
@@ -21,6 +22,11 @@ router.post('/login', login);
 
 router.get('/regions', getRegions);
 router.post('/upload', upload.single('file'), uploadDocument);
+
+// Documents (OCR & Debug)
+router.get('/documents/:id', getDocumentMetadata);
+router.get('/documents/:id/json', getDocumentJson);
+router.post('/documents/:id/extract', extractDocumentManual);
 
 // Dashboard
 router.get('/dashboard-summary', getDashboardSummary);

@@ -192,17 +192,18 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
       contains_tobacco: containsTobacco ? 1 : 0, extended_compliance_data: extendedComplianceData || {}
     };
 
-    const { finalStatus, complianceChecks, report } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
-    
-    // Link Uploaded Documents to DB
+    // Link Uploaded Documents to DB BEFORE evaluating compliance
     const documentIds = extendedComplianceData?.documentIds || [];
     if (documentIds.length > 0) {
       await connection.query(
-        'UPDATE Document SET product_id = ? WHERE document_id IN (?)',
+        `UPDATE Document SET product_id = ? WHERE document_id IN (?)`,
         [productId, documentIds]
       );
     }
 
+    console.log(`[PRODUCT_CONTROLLER] Creating product ${productId}, calling evaluateCompliance...`);
+    const { finalStatus, complianceChecks, report } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
+    
     // Save Compliance Report
     const [reportResult] = await connection.query<mysql.ResultSetHeader>(
       'INSERT INTO Compliance_Report (product_id, status, score) VALUES (?, ?, ?)',
@@ -276,17 +277,18 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
     }
     const productRow = updated[0];
 
-    const { finalStatus, complianceChecks, confidence_score, report } = await evaluateCompliance(connection, parseInt(id), productRow.region_id, productRow);
-    
-    // Link Uploaded Documents to DB (if new ones were provided)
+    // Link Uploaded Documents to DB (if new ones were provided) BEFORE evaluating
     const documentIds = extendedComplianceData?.documentIds || [];
     if (documentIds.length > 0) {
       await connection.query(
-        'UPDATE Document SET product_id = ? WHERE document_id IN (?)',
+        `UPDATE Document SET product_id = ? WHERE document_id IN (?)`,
         [id, documentIds]
       );
     }
 
+    console.log(`[PRODUCT_CONTROLLER] Updating product ${id}, calling evaluateCompliance...`);
+    const { finalStatus, complianceChecks, confidence_score, report } = await evaluateCompliance(connection, parseInt(id), productRow.region_id, productRow);
+    
     // Save Compliance Report
     const [reportResult] = await connection.query<mysql.ResultSetHeader>(
       'INSERT INTO Compliance_Report (product_id, status, score) VALUES (?, ?, ?)',

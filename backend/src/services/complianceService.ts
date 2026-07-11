@@ -18,15 +18,22 @@ export interface ComplianceReport {
 }
 
 import { normalizeToCanonicalModel } from './canonicalModelService';
+import { extractDocument, getExtractedJson } from './textractService';
+import { parseTextractResponse } from './textractParser';
 
 export async function evaluateCompliance(pool: any, productId: number, regionId: number | null, productRow: any) {
+  console.log('[1] Entered evaluateCompliance');
+  console.log(`[EVALUATE_VARS] productId: ${productId}, regionId: ${regionId}, productRow:`, productRow);
+  
+  console.log('[2] Mapping category');
   // 1. Map category to RKMS_Domain
   const category = productRow.category;
-  
   let domainName = category;
   if (category === 'SaaS' || category === 'Software') domainName = 'SaaS';
   
+  console.log(`[3] Querying RKMS_Domain for: ${domainName}`);
   const [domainRows] = await pool.query('SELECT * FROM RKMS_Domain WHERE name = ?', [domainName]);
+  console.log(`[4] RKMS_Domain queried, found: ${domainRows.length} rows`);
   
   const report: ComplianceReport = {
     status: 'COMPLIANT',
@@ -39,52 +46,107 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
     violations: []
   };
 
+  console.log('[5] Checking if domainRows is empty');
   if (domainRows.length === 0) {
+    console.log('[6] EARLY RETURN: domainRows.length === 0');
     report.status = 'PENDING';
     return { hasViolations: false, complianceChecks: [], confidence_score: 100, finalStatus: 'PENDING', report };
   }
   
+  console.log('[7] Extracting domainId');
   const domainId = domainRows[0].domain_id;
 
-  // 2. Fetch Regulations
-  const [regs] = await pool.query(
-    'SELECT * FROM RKMS_Regulation WHERE domain_id = ? AND (region_id = ? OR region_id = 1)', 
-    [domainId, regionId || 1]
-  );
-  const regulations: any[] = regs;
-
-  if (regulations.length === 0) {
-    report.status = 'PENDING';
-    return { hasViolations: false, complianceChecks: [], confidence_score: 100, finalStatus: 'PENDING', report };
-  }
-
-  report.applicableRegulations = regulations.map(r => r.name);
-
-  // 3. Fetch Documents & Parse OCR
+  console.log(`[EVALUATE] Fetching documents for product ${productId}`);
   const [docs] = await pool.query('SELECT * FROM Document WHERE product_id = ?', [productId]);
-  const documents: any[] = docs;
+  let documents: any[] = docs;
+  console.log(`[EVALUATE] Number of linked documents: ${documents.length}`);
 
   let extractedFields: any = {};
   for (const doc of documents) {
-    if (doc.parsed_json) {
-      const parsed = typeof doc.parsed_json === 'string' ? JSON.parse(doc.parsed_json) : doc.parsed_json;
-      extractedFields = { ...extractedFields, ...parsed };
+    console.log(`[16] Processing document ID: ${doc.document_id}, product_id: ${doc.product_id}, ocr_status: ${doc.ocr_status}`);
+    if (doc.ocr_status !== 'COMPLETED' && doc.ocr_status !== 'FAILED') {
+      try {
+        console.log(`[17] About to call Textract for doc ${doc.document_id}`);
+        await extractDocument(pool, doc.document_id);
+        console.log(`[18] Textract returned for doc ${doc.document_id}`);
+      } catch (err) {
+        console.error(`Failed to extract document ${doc.document_id}:`, err);
+        // Continue, compliance will fail if required fields are missing
+      }
+    }
+    
+    // Refetch the document to get the updated status and S3 key if it was just extracted
+    const [updatedDocRows] = await pool.query('SELECT * FROM Document WHERE document_id = ?', [doc.document_id]);
+    if (updatedDocRows.length > 0) {
+      const updatedDoc = updatedDocRows[0];
+      if (updatedDoc.ocr_status === 'COMPLETED' && updatedDoc.raw_ocr_s3_key) {
+         try {
+            console.log(`[TEXTRACT] Downloading OCR JSON for doc ${updatedDoc.document_id}`);
+            const parsed = await getExtractedJson(updatedDoc.raw_ocr_s3_key);
+            console.log(`[TEXTRACT] OCR JSON loaded for doc ${updatedDoc.document_id}`);
+            
+            const parsedFields = parseTextractResponse(parsed);
+            
+            // Merge multiple documents safely: only replace a field if it's currently empty
+            for (const [key, value] of Object.entries(parsedFields)) {
+              if (!extractedFields[key]) {
+                extractedFields[key] = value;
+              }
+            }
+         } catch(e) {
+            console.error(`[TEXTRACT] Failed to parse extracted json for doc ${updatedDoc.document_id}:`, e);
+         }
+      }
     }
   }
+
+  console.log('[TEXTRACT] Parsed OCR Object:\n', JSON.stringify(extractedFields, null, 2));
 
   const extData = typeof productRow.extended_compliance_data === 'string' 
     ? JSON.parse(productRow.extended_compliance_data) 
     : productRow.extended_compliance_data || {};
   
-  const payloadToEvaluate = { ...extData, ...extractedFields };
+  console.log('[EVALUATE] Manual Fields:\n', JSON.stringify(extData, null, 2));
+
+  // Rules: Manual fields override OCR only if the user explicitly entered a value.
+  const payloadToEvaluate = { ...extractedFields };
+  for (const [key, value] of Object.entries(extData)) {
+    if (value !== null && value !== undefined && value !== '') {
+      payloadToEvaluate[key] = value;
+    }
+  }
+
+  console.log('[EVALUATE] Final Payload:\n', JSON.stringify(payloadToEvaluate, null, 2));
+  console.log('[EVALUATE] OCR fields merged');
+  console.log('[EVALUATE] Payload sent to Normalizer');
+
+  console.log(`[8] Fetching Regulations for domainId: ${domainId}, regionId: ${regionId}`);
+  const [regs] = await pool.query(
+    'SELECT * FROM RKMS_Regulation WHERE domain_id = ? AND (region_id = ? OR region_id = 1)', 
+    [domainId, regionId || 1]
+  );
+  const regulations: any[] = regs;
+  console.log(`[9] Regulations fetched. Count: ${regulations.length}`);
+
+  console.log('[10] Checking if regulations is empty');
+  if (regulations.length === 0) {
+    console.log('[11] EARLY RETURN: regulations.length === 0');
+    report.status = 'PENDING';
+    return { hasViolations: false, complianceChecks: [], confidence_score: 100, finalStatus: 'PENDING', report };
+  }
+
+  console.log('[12] Mapping applicable regulations');
 
   // 4. Normalize to Canonical Model
+  console.log(`[EVALUATE] Normalizer starting`);
   const canonicalModel = await normalizeToCanonicalModel(pool, domainId, extractedFields, payloadToEvaluate);
+  console.log(`[EVALUATE] Normalizer finished. Canonical keys:`, Object.keys(canonicalModel));
 
   const failedRegNames = new Set<string>();
   const passedRegNames = new Set<string>();
 
   // 5. Evaluate Rules (V2 Execution Engine)
+  console.log(`[RULE_ENGINE] Evaluating regulations. Regulations to check: ${regulations.length}`);
   for (const reg of regulations) {
     let regFailed = false;
 
@@ -221,6 +283,7 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
     engineering_fix: v.recommendedFix
   }));
 
+  console.log(`[EVALUATE] Returning response. Status: ${report.status}, Violations: ${report.violationsCount}`);
   return { 
     hasViolations: report.violationsCount > 0, 
     complianceChecks, 

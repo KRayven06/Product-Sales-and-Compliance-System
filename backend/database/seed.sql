@@ -195,9 +195,9 @@ INSERT INTO Violation (violation_id, report_id, rule_id, reason, missing_evidenc
 (1, 3, 1, 'Missing Manufacturing License', 'Manufacturing License not uploaded'),
 (2, 3, 2, 'Drug Type not specified', 'Missing field: drugType');
 
-INSERT INTO Document (document_id, product_id, document_type, original_filename, status, parsed_json) VALUES
-(1, 11, 'FSSAI Certificate', 'fssai_cert.pdf', 'VALIDATED', '{"extractedFssaiNumber": "12345678901234", "status": "ACTIVE"}'),
-(2, 17, 'Manufacturing License', 'license.pdf', 'VALIDATED', '{"extractedLicenseNumber": "ABC1234", "status": "VALID"}');
+INSERT INTO Document (document_id, product_id, document_type, original_filename, status, ocr_status) VALUES
+(1, 11, 'FSSAI Certificate', 'fssai_cert.pdf', 'VALIDATED', 'COMPLETED'),
+(2, 17, 'Manufacturing License', 'license.pdf', 'VALIDATED', 'COMPLETED');
 
 
 

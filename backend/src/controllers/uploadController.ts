@@ -21,18 +21,18 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
   
   const docType = req.body.type || req.query.type || 'Unknown Document';
   const bucketName = process.env.AWS_S3_BUCKET_NAME;
-  
+  if (!bucketName) {
+    res.status(500).json({ success: false, error: 'AWS_S3_BUCKET_NAME is not configured' });
+    return;
+  }
+
   const originalFilename = file.originalname;
   const mimeType = file.mimetype;
   const fileSize = file.size;
 
-  let s3Url = '';
-  let s3Key = '';
-
   const fileExtension = originalFilename.split('.').pop();
-  s3Key = bucketName ? `compliance-docs/${uuidv4()}.${fileExtension}` : `local-mock/${uuidv4()}-${originalFilename}`;
-  s3Url = bucketName ? `https://${bucketName}.s3.amazonaws.com/${s3Key}` : `mock-s3://${s3Key}`;
-  const usedBucket = bucketName || 'mock-bucket';
+  const s3Key = `compliance-docs/${uuidv4()}.${fileExtension}`;
+  const s3Url = `https://${bucketName}.s3.amazonaws.com/${s3Key}`;
 
   const pool = getDb();
   
@@ -41,23 +41,19 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
     `INSERT INTO Document 
       (product_id, document_type, original_filename, mime_type, file_size, s3_bucket, s3_key, s3_url, status) 
      VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 'UPLOADING')`,
-    [docType, originalFilename, mimeType, fileSize, usedBucket, s3Key, s3Url]
+    [docType, originalFilename, mimeType, fileSize, bucketName, s3Key, s3Url]
   );
   
   const documentId = result.insertId;
 
   // 2. Upload to S3
   try {
-    if (bucketName) {
-      await s3Client.send(new PutObjectCommand({
-        Bucket: bucketName,
-        Key: s3Key,
-        Body: file.buffer,
-        ContentType: mimeType,
-      }));
-    } else {
-      console.warn('[AWS] AWS_S3_BUCKET_NAME is not set, simulating local upload state.');
-    }
+    await s3Client.send(new PutObjectCommand({
+      Bucket: bucketName,
+      Key: s3Key,
+      Body: file.buffer,
+      ContentType: mimeType,
+    }));
 
     // 3. Mark as UPLOADED
     await pool.query(`UPDATE Document SET status = 'UPLOADED' WHERE document_id = ?`, [documentId]);

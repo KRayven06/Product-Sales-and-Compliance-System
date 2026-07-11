@@ -7,9 +7,16 @@
  */
 import { initDb, closeDb, getDb } from '../database/connection'
 import mysql from 'mysql2/promise'
+import fs from 'fs'
+import path from 'path'
 
 async function main() {
   console.log('Initializing ComplyAI MySQL database...')
+  
+  // Create FORCE_RESET to ensure a complete schema rebuild
+  const resetFile = path.join(process.cwd(), 'FORCE_RESET');
+  fs.writeFileSync(resetFile, 'force rebuild');
+  
   await initDb()
   const pool = getDb()
 

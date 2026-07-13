@@ -3,14 +3,14 @@ import fs from 'fs'
 import path from 'path'
 import dotenv from 'dotenv'
 
-dotenv.config()
+dotenv.config({ override: true })
 
 // Default fallback configuration for local development
 const dbConfig = {
   host: process.env.DB_HOST || 'localhost',
   user: process.env.DB_USER || 'root',
   password: process.env.DB_PASSWORD || 'password',
-  database: process.env.DB_NAME || 'complyai_db',
+  database: process.env.DB_NAME || 'aegis_compliance_db',
   port: parseInt(process.env.DB_PORT || '3306', 10),
   multipleStatements: true, // Needed for schema/seed execution
   waitForConnections: true,

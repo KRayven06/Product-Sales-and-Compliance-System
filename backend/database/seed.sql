@@ -10,6 +10,7 @@ TRUNCATE TABLE RKMS_Regulation;
 TRUNCATE TABLE RKMS_Authority;
 TRUNCATE TABLE RKMS_Domain;
 TRUNCATE TABLE DOCUMENT_TYPE;
+TRUNCATE TABLE RKMS_Domain_Document_Type;
 TRUNCATE TABLE RKMS_Canonical_Alias;
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -35,6 +36,16 @@ INSERT INTO DOCUMENT_TYPE (type_id, name, description) VALUES
 (3, 'Privacy Policy', 'Data privacy terms'),
 (4, 'Manufacturing License', 'License to manufacture goods'),
 (5, 'ISO 27001 Certificate', 'Information security certificate');
+
+-- 3a. Domain Document Types Mapping
+INSERT INTO RKMS_Domain_Document_Type (domain_id, type_id, is_mandatory) VALUES 
+(1, 1, TRUE),  -- Healthcare -> Medical Device License (Mandatory)
+(1, 4, TRUE),  -- Healthcare -> Manufacturing License (Mandatory)
+(2, 2, TRUE),  -- Food -> FSSAI License (Mandatory)
+(3, 3, TRUE),  -- FinTech -> Privacy Policy (Mandatory)
+(3, 5, FALSE), -- FinTech -> ISO 27001 (Optional)
+(4, 3, TRUE),  -- Software -> Privacy Policy (Mandatory)
+(4, 5, FALSE); -- Software -> ISO 27001 (Optional)
 
 -- 4. Canonical Aliases
 INSERT INTO RKMS_Canonical_Alias (alias_name, canonical_field, domain_id) VALUES 
@@ -107,7 +118,7 @@ INSERT INTO RKMS_Rule_Evidence (evidence_id, rule_id, type_id) VALUES
 
 -- 13. Users
 INSERT INTO Users (user_id, username, email, password_hash, role) VALUES 
-(1, 'admin', 'admin@complyai.com', 'hash', 'Admin'),
+(1, 'admin', 'admin@aegiscompliance.com', 'hash', 'Admin'),
 (2, 'johndoe', 'john@example.com', 'hash', 'User'),
 (3, 'janedoe', 'jane@example.com', 'hash', 'User'),
 (4, 'bobsmith', 'bob@example.com', 'hash', 'User');

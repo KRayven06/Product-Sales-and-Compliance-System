@@ -11,7 +11,7 @@ import fs from 'fs'
 import path from 'path'
 
 async function main() {
-  console.log('Initializing ComplyAI MySQL database...')
+  console.log('Initializing Aegis Compliance MySQL database...')
   
   // Create FORCE_RESET to ensure a complete schema rebuild
   const resetFile = path.join(process.cwd(), 'FORCE_RESET');

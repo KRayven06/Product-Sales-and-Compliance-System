@@ -1,4 +1,4 @@
-# ComplyAI — Product Sales & Compliance Analysis System
+# Aegis Compliance
 
 A full-stack application for AI-powered legal compliance analysis of product features against global regulations (GDPR, CCPA, DPDP, HIPAA, EU AI Act).
 

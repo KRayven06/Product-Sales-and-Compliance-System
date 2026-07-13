@@ -1,8 +1,9 @@
--- ComplyAI Database Schema for MySQL
--- Product Sales & Compliance System (DBMS Project)
+-- Aegis Compliance Database Schema for MySQL
+-- Aegis Compliance (DBMS Project)
 
-CREATE DATABASE IF NOT EXISTS complyai_db;
-USE complyai_db;
+DROP DATABASE IF EXISTS complyai_db;
+CREATE DATABASE IF NOT EXISTS aegis_compliance_db;
+USE aegis_compliance_db;
 
 SET FOREIGN_KEY_CHECKS = 0;
 
@@ -27,6 +28,7 @@ DROP TABLE IF EXISTS Analysis_History;
 DROP TABLE IF EXISTS Violation;
 DROP TABLE IF EXISTS Compliance_Report;
 DROP TABLE IF EXISTS DOCUMENT_STATUS_HISTORY;
+DROP TABLE IF EXISTS RKMS_Domain_Document_Type;
 DROP TABLE IF EXISTS DOCUMENT_TYPE;
 DROP TABLE IF EXISTS OCR_JOB;
 DROP TABLE IF EXISTS Document;
@@ -264,6 +266,16 @@ CREATE TABLE DOCUMENT_TYPE (
     type_id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
     description TEXT
+);
+
+-- 10_link. RKMS_Domain_Document_Type
+CREATE TABLE RKMS_Domain_Document_Type (
+    domain_id INT NOT NULL,
+    type_id INT NOT NULL,
+    is_mandatory BOOLEAN DEFAULT FALSE,
+    PRIMARY KEY(domain_id, type_id),
+    FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES DOCUMENT_TYPE(type_id) ON DELETE CASCADE
 );
 
 -- 10a. Document

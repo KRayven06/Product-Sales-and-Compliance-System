@@ -22,7 +22,30 @@ export class ReferenceDataService {
 
   static async getDocumentTypes() {
     const pool = getDb();
-    const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT * FROM DOCUMENT_TYPE');
-    return rows;
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT dt.type_id, dt.name, dt.description, 
+             rddt.domain_id, rddt.is_mandatory
+      FROM DOCUMENT_TYPE dt
+      LEFT JOIN RKMS_Domain_Document_Type rddt ON dt.type_id = rddt.type_id
+    `);
+
+    const docMap = new Map();
+    for (const row of rows) {
+      if (!docMap.has(row.type_id)) {
+        docMap.set(row.type_id, {
+          type_id: row.type_id,
+          name: row.name,
+          description: row.description,
+          domains: []
+        });
+      }
+      if (row.domain_id) {
+        docMap.get(row.type_id).domains.push({
+          domain_id: row.domain_id,
+          mandatory: Boolean(row.is_mandatory)
+        });
+      }
+    }
+    return Array.from(docMap.values());
   }
 }

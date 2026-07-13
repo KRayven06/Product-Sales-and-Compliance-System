@@ -6,7 +6,7 @@ import apiRoutes from './routes/api'
 import { errorHandler } from './middlewares/errorHandler'
 
 // TRIGGER RESTART
-console.log("RESTARTING SERVER TO FIX DB SCHEMA FOREIGN KEY CHECKS!!!");
+console.log("RESTARTING SERVER TO FIX DB SCHEMA FOREIGN KEY CHECKS!!! (Triggered)");
 console.log('[Server] Booting up...');
 
 const app = express()
@@ -29,7 +29,7 @@ app.get('/health', (_req, res) => {
 
 // Root route
 app.get('/', (_req, res) => {
-  res.json({ message: 'ComplyAI Backend is running smoothly', docs: '/api' })
+  res.json({ message: 'Aegis Compliance Backend is running smoothly', docs: '/api' })
 })
 
 // Error Handler Middleware
@@ -49,7 +49,7 @@ async function start() {
   }
 
   const server = app.listen(PORT as number, '0.0.0.0', () => {
-    console.log(`[Server] ComplyAI Backend running on http://0.0.0.0:${PORT}`)
+    console.log(`[Server] Aegis Compliance Backend running on http://0.0.0.0:${PORT}`)
   })
 
   // Graceful shutdown

@@ -10,10 +10,16 @@ export interface Region {
   region_name: string;
 }
 
+export interface DocumentTypeDomain {
+  domain_id: number;
+  mandatory: boolean;
+}
+
 export interface DocumentType {
   type_id: number;
   name: string;
   description: string;
+  domains: DocumentTypeDomain[];
 }
 
 export interface BootstrapData {

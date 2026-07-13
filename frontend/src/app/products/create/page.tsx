@@ -43,13 +43,6 @@ const BUSINESS_FIELDS: Record<string, { id: string; label: string; placeholder: 
   ]
 }
 
-const MANDATORY_DOCUMENTS: Record<string, string[]> = {
-  Healthcare: ['Manufacturing License', 'Product Labels', 'GMP Certificate'],
-  Food: ['FSSAI Certificate', 'Nutrition Sheet'],
-  FinTech: ['Security Audit', 'Privacy Policy'],
-  Software: ['Privacy Policy', 'ISO Certificate']
-}
-
 export default function CreateProductPage() {
   const router = useRouter()
   const { toast } = useToast()
@@ -99,48 +92,44 @@ export default function CreateProductPage() {
     }
   }
 
-  const handleNext = () => {
-    console.log('[DEBUG handleNext] currentStep:', currentStep);
-    console.log('[DEBUG handleNext] State values:', { productName, category, price, regionId, website, releaseDate });
-    
-    if (currentStep === 0) {
-      const isMissingFields = !productName || !category || price === undefined || !regionId;
-      console.log('[DEBUG handleNext] Validation 1 (!productName || !category || price === undefined || !regionId):', isMissingFields);
-      if (isMissingFields) {
-        toast({ title: "Missing Fields", description: "Please fill all required basic information.", variant: "destructive" })
-        return
-      }
+  const selectedDomain = bootstrap?.domains?.find(d => d.name === category)
+  const selectedDomainId = selectedDomain?.domain_id
 
-      const isInvalidWebsite = website && !/^https?:\/\/.*/.test(website);
-      console.log('[DEBUG handleNext] Validation 2 (website && !/^https?:\\/\\/.*/.test(website)):', isInvalidWebsite);
-      if (isInvalidWebsite) {
-        toast({ title: "Validation Error", description: "Website must be a valid HTTPS URL.", variant: "destructive" })
-        return
-      }
-      
-      const isInvalidDate = releaseDate && new Date(releaseDate) > new Date();
-      console.log('[DEBUG handleNext] Validation 3 (releaseDate && new Date(releaseDate) > new Date()):', isInvalidDate);
-      if (isInvalidDate) {
-        toast({ title: "Validation Error", description: "Release Date cannot be in the future.", variant: "destructive" })
-        return
-      }
-    } else if (currentStep === 1) {
-      const fields = BUSINESS_FIELDS[category] || []
-      const errors: Record<string, string> = {}
-      let hasError = false
-      fields.forEach(f => {
-        const val = businessInfo[f.id] || ''
-        if (f.pattern && val && !f.pattern.test(val)) {
-          errors[f.id] = f.errorMessage || 'Invalid format'
-          hasError = true
-        }
-      })
-      setFieldErrors(errors)
-      if (hasError) {
-        toast({ title: "Validation Error", description: "Please fix the highlighted field errors.", variant: "destructive" })
-        return
-      }
+  const visibleDocs = bootstrap?.documentTypes?.filter(doc => 
+    doc.domains?.some(d => d.domain_id === selectedDomainId)
+  ) || []
+
+  const mandatoryDocs = visibleDocs.filter(doc => 
+    doc.domains?.find(d => d.domain_id === selectedDomainId)?.mandatory
+  )
+
+  const missingDocs = mandatoryDocs.filter(d => !uploadedDocs[d.name]).map(d => d.name)
+
+  const isStepValid = (step: number) => {
+    if (step === 0) {
+      if (!productName || !category || price === undefined || !regionId) return false;
+      if (website && !/^https?:\/\/.*/.test(website)) return false;
+      if (releaseDate && new Date(releaseDate).getTime() > new Date().getTime()) return false;
+      return true;
     }
+    if (step === 1) {
+      const fields = BUSINESS_FIELDS[category] || []
+      return fields.every(f => {
+        const val = businessInfo[f.id] || ''
+        if (f.pattern) {
+          if (!val) return false;
+          if (!f.pattern.test(val)) return false;
+        }
+        return true;
+      })
+    }
+    if (step === 2) {
+      return missingDocs.length === 0;
+    }
+    return true;
+  }
+
+  const handleNext = () => {
     setCurrentStep(p => Math.min(p + 1, STEPS.length - 1))
   }
 
@@ -196,31 +185,18 @@ export default function CreateProductPage() {
       }).then(r => r.json())
 
       if (res.success) {
-        toast({
-          title: "Product Created",
-          description: "Compliance engine analysis complete.",
-        })
+        toast('success', "Product Created", "Compliance engine analysis complete.")
         router.push(`/products/${res.data.productId}`)
       } else {
-        toast({
-          title: "Error",
-          description: res.error || "Failed to create product",
-          variant: "destructive"
-        })
+        toast('error', "Error", res.error || "Failed to create product")
       }
     } catch (err) {
-      toast({
-        title: "Error",
-        description: "An unexpected error occurred.",
-        variant: "destructive"
-      })
+      toast('error', "Error", "An unexpected error occurred.")
     } finally {
       setLoading(false)
     }
   }
 
-  const mandatory = MANDATORY_DOCUMENTS[category] || []
-  const missingDocs = mandatory.filter(d => !uploadedDocs[d])
 
   if (bootstrapLoading) {
     return (
@@ -410,18 +386,18 @@ export default function CreateProductPage() {
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {bootstrap.documentTypes && bootstrap.documentTypes.length > 0 ? (
-                    bootstrap.documentTypes.map(doc => (
+                  {visibleDocs && visibleDocs.length > 0 ? (
+                    visibleDocs.map(doc => (
                       <DocumentUploader
                         key={doc.type_id}
                         documentType={doc.name}
-                        isMandatory={mandatory.includes(doc.name)}
+                        isMandatory={!!doc.domains?.find(d => d.domain_id === selectedDomainId)?.mandatory}
                         onUploadComplete={(data) => handleDocumentUpload(doc.name, data)}
                         onRemove={() => handleDocumentRemove(doc.name)}
                       />
                     ))
                   ) : (
-                    <p className="text-muted-foreground text-sm col-span-full">No document types available.</p>
+                    <p className="text-muted-foreground text-sm col-span-full">No document types available for this category.</p>
                   )}
                 </div>
                 
@@ -470,7 +446,7 @@ export default function CreateProductPage() {
                 Back
               </Button>
               {currentStep < STEPS.length - 1 ? (
-                <Button onClick={handleNext}>Continue</Button>
+                <Button onClick={handleNext} disabled={!isStepValid(currentStep)}>Continue</Button>
               ) : (
                 missingDocs.length > 0 ? (
                   <Button disabled variant="destructive" className="opacity-100 cursor-not-allowed text-xs sm:text-sm h-auto min-h-[40px] py-2 whitespace-normal">
@@ -492,3 +468,4 @@ export default function CreateProductPage() {
     </div>
   )
 }
+

@@ -20,21 +20,54 @@ export interface ComplianceReport {
 import { normalizeToCanonicalModel } from './canonicalModelService';
 import { extractDocument, getExtractedJson } from './textractService';
 import { parseTextractResponse } from './textractParser';
+import mysql from 'mysql2/promise';
 
-export async function evaluateCompliance(pool: any, productId: number, regionId: number | null, productRow: any) {
-  console.log('[1] Entered evaluateCompliance');
-  console.log(`[EVALUATE_VARS] productId: ${productId}, regionId: ${regionId}, productRow:`, productRow);
+export function normalizeLegacyCategory(category: string): string {
+  const norm = category?.toLowerCase();
+  if (norm === 'saas' || norm === 'software') return 'Software';
+  if (norm === 'fintech') return 'FinTech';
+  return category;
+}
+
+export async function evaluateCompliance(
+  pool: any, 
+  productId: number, 
+  regionId: number | null, 
+  productRow: any
+) {
+  // 1. Normalize legacy category for existing DB rows
+  const domainName = normalizeLegacyCategory(productRow.category);
+
+  // 2. Validate Domain exists
+  const [domainRows] = await pool.query<mysql.RowDataPacket[]>('SELECT * FROM RKMS_Domain WHERE name = ?', [domainName]);
+  if (domainRows.length === 0) {
+    const error: any = new Error(`Unknown Domain: ${domainName}`);
+    error.statusCode = 400;
+    throw error;
+  }
+  const domainId = domainRows[0].domain_id;
+  console.log(`\n[REFERENCE]\nDomain\n${domainName}\nvalidated`);
+
+  // 3. Validate Region exists
+  const effectiveRegionId = regionId || 1;
+  const [regionRows] = await pool.query<mysql.RowDataPacket[]>('SELECT * FROM Region WHERE region_id = ?', [effectiveRegionId]);
+  if (regionRows.length === 0) {
+    const error: any = new Error(`Unknown Region: ${effectiveRegionId}`);
+    error.statusCode = 400;
+    throw error;
+  }
+  console.log(`\n[REFERENCE]\nRegion\n${regionRows[0].region_name}\nvalidated`);
   
-  console.log('[2] Mapping category');
-  // 1. Map category to RKMS_Domain
-  const category = productRow.category;
-  let domainName = category;
-  if (category === 'SaaS' || category === 'Software') domainName = 'SaaS';
-  
-  console.log(`[3] Querying RKMS_Domain for: ${domainName}`);
-  const [domainRows] = await pool.query('SELECT * FROM RKMS_Domain WHERE name = ?', [domainName]);
-  console.log(`[4] RKMS_Domain queried, found: ${domainRows.length} rows`);
-  
+  // Create Trace
+  const startTime = new Date();
+  let evaluationId: number = 0;
+  try {
+  const [evalResult] = await pool.query<mysql.ResultSetHeader>(
+    'INSERT INTO COMPLIANCE_EVALUATION_TRACE (product_id, start_time) VALUES (?, ?)',
+    [productId, startTime]
+  );
+  evaluationId = evalResult.insertId;
+
   const report: ComplianceReport = {
     status: 'COMPLIANT',
     score: 100,
@@ -46,20 +79,16 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
     violations: []
   };
 
-  console.log('[5] Checking if domainRows is empty');
-  if (domainRows.length === 0) {
-    console.log('[6] EARLY RETURN: domainRows.length === 0');
-    report.status = 'PENDING';
-    return { hasViolations: false, complianceChecks: [], confidence_score: 100, finalStatus: 'PENDING', report };
-  }
-  
-  console.log('[7] Extracting domainId');
-  const domainId = domainRows[0].domain_id;
-
   console.log(`[EVALUATE] Fetching documents for product ${productId}`);
   const [docs] = await pool.query('SELECT * FROM Document WHERE product_id = ?', [productId]);
   let documents: any[] = docs;
   console.log(`[EVALUATE] Number of linked documents: ${documents.length}`);
+
+  // Update trace with uploaded documents
+  const docIds = documents.map((d: any) => d.document_id);
+  await pool.query('UPDATE COMPLIANCE_EVALUATION_TRACE SET uploaded_documents = ? WHERE evaluation_id = ?',
+    [JSON.stringify(docIds), evaluationId]
+  );
 
   let extractedFields: any = {};
   for (const doc of documents) {
@@ -95,9 +124,13 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
             const parsedFields = parseTextractResponse(parsed);
             
             // Merge multiple documents safely: only replace a field if it's currently empty
-            for (const [key, value] of Object.entries(parsedFields)) {
+            for (const [key, fieldObj] of Object.entries(parsedFields)) {
               if (!extractedFields[key]) {
-                extractedFields[key] = value;
+                extractedFields[key] = {
+                   value: (fieldObj as any).value,
+                   confidence: (fieldObj as any).confidence,
+                   documentId: updatedDoc.document_id
+                };
               }
             }
             
@@ -112,6 +145,10 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
   }
 
   console.log('[TEXTRACT] Parsed OCR Object:\n', JSON.stringify(extractedFields, null, 2));
+  
+  await pool.query('UPDATE COMPLIANCE_EVALUATION_TRACE SET ocr_end_time = CURRENT_TIMESTAMP, parser_end_time = CURRENT_TIMESTAMP, ocr_status = ? WHERE evaluation_id = ?', 
+    [Object.keys(extractedFields).length > 0 ? 'COMPLETED' : 'EMPTY', evaluationId]
+  );
 
   const extData = typeof productRow.extended_compliance_data === 'string' 
     ? JSON.parse(productRow.extended_compliance_data) 
@@ -120,10 +157,18 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
   console.log('[EVALUATE] Manual Fields:\n', JSON.stringify(extData, null, 2));
 
   // Rules: Manual fields override OCR only if the user explicitly entered a value.
-  const payloadToEvaluate = { ...extractedFields };
+  const payloadToEvaluate: Record<string, any> = {};
+  for (const [key, field] of Object.entries(extractedFields)) {
+     payloadToEvaluate[key] = field;
+  }
+  
   for (const [key, value] of Object.entries(extData)) {
     if (value !== null && value !== undefined && value !== '') {
-      payloadToEvaluate[key] = value;
+      payloadToEvaluate[key] = {
+         value: value,
+         confidence: 100,
+         documentId: null
+      };
     }
   }
 
@@ -131,13 +176,18 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
   console.log('[EVALUATE] OCR fields merged');
   console.log('[EVALUATE] Payload sent to Normalizer');
 
-  console.log(`[8] Fetching Regulations for domainId: ${domainId}, regionId: ${regionId}`);
+  console.log(`[8] Fetching Regulations for domainId: ${domainId}, regionId: ${effectiveRegionId}`);
   const [regs] = await pool.query(
     'SELECT * FROM RKMS_Regulation WHERE domain_id = ? AND (region_id = ? OR region_id = 1)', 
-    [domainId, regionId || 1]
+    [domainId, effectiveRegionId]
   );
   const regulations: any[] = regs;
   console.log(`[9] Regulations fetched. Count: ${regulations.length}`);
+
+  // Update trace with regulation matching
+  await pool.query('UPDATE COMPLIANCE_EVALUATION_TRACE SET matched_regulations = ?, reg_matching_end_time = CURRENT_TIMESTAMP WHERE evaluation_id = ?',
+    [regulations.length, evaluationId]
+  );
 
   console.log('[10] Checking if regulations is empty');
   if (regulations.length === 0) {
@@ -171,6 +221,10 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
   console.log(`[EVALUATE] Normalizer starting`);
   const canonicalModel = await normalizeToCanonicalModel(pool, domainId, extractedFields, payloadToEvaluate);
   console.log(`[EVALUATE] Normalizer finished. Canonical keys:`, Object.keys(canonicalModel));
+  
+  await pool.query('UPDATE COMPLIANCE_EVALUATION_TRACE SET mapping_end_time = CURRENT_TIMESTAMP, canonical_fields = ? WHERE evaluation_id = ?', 
+    [JSON.stringify(canonicalModel), evaluationId]
+  );
 
   const failedRegNames = new Set<string>();
   const passedRegNames = new Set<string>();
@@ -199,7 +253,12 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
       WHERE s.version_id = ? AND r.status = 'ACTIVE'
     `, [versionId]);
 
+    // Update trace with matched rules count
+    const ruleCount = (rules as any[]).length;
+    await pool.query('UPDATE COMPLIANCE_EVALUATION_TRACE SET matched_rules = matched_rules + ? WHERE evaluation_id = ?', [ruleCount, evaluationId]);
+
     for (const rule of (rules as any[])) {
+      const ruleStartTime = Date.now();
       report.totalRules++;
       let passed = true;
       let missingEvidence = '';
@@ -295,6 +354,28 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
           missingEvidence
         });
       }
+      
+      const executionTimeMs = Date.now() - ruleStartTime;
+      await pool.query(`
+        INSERT INTO RULE_EXECUTION_LOG 
+        (evaluation_id, rule_id, regulation_id, version_id, section_id, clause_id, requirement_id, rule_name, expected_value, actual_value, operator, status, reason, execution_time_ms) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        evaluationId, 
+        rule.rule_id,
+        reg.regulation_id,
+        versionId,
+        rule.section_id || null,
+        rule.clause_id || null,
+        rule.req_id || null,
+        rule.rule_name, 
+        rule.expected_value, 
+        fieldValue !== undefined ? String(fieldValue) : null, 
+        rule.validation_type, 
+        passed ? 'PASS' : 'FAIL', 
+        missingEvidence || 'Validation successful', 
+        executionTimeMs
+      ]);
     }
 
     if (regFailed) {
@@ -329,6 +410,11 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
       await pool.query(`INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'COMPLIANCE_RUNNING', 'COMPLIANCE_COMPLETED', 'Compliance rule engine finished')`, [doc.document_id]);
     }
   }
+  
+  const passedRules = report.totalRules - report.violationsCount;
+  await pool.query('UPDATE COMPLIANCE_EVALUATION_TRACE SET rule_eval_end_time = CURRENT_TIMESTAMP, executed_rules = ?, passed_rules = ?, failed_rules = ?, final_compliance_score = ?, final_status = ? WHERE evaluation_id = ?', 
+    [report.totalRules, passedRules, report.violationsCount, report.score, report.status, evaluationId]
+  );
 
   console.log(`[EVALUATE] Returning response. Status: ${report.status}, Violations: ${report.violationsCount}`);
   return { 
@@ -336,6 +422,20 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
     complianceChecks, 
     confidence_score: report.score, 
     finalStatus: report.status,
-    report 
+    report,
+    evaluationId
   };
+
+  } catch (err: any) {
+    // If trace row was created, mark it FAILED
+    if (evaluationId > 0) {
+      try {
+        await pool.query(
+          'UPDATE COMPLIANCE_EVALUATION_TRACE SET final_status = ?, error_reason = ?, end_time = CURRENT_TIMESTAMP WHERE evaluation_id = ?',
+          ['FAILED', String(err.message || err).substring(0, 500), evaluationId]
+        );
+      } catch (_) { /* ignore trace update failure */ }
+    }
+    throw err;
+  }
 }

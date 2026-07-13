@@ -203,7 +203,7 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
     }
 
     console.log(`[PRODUCT_CONTROLLER] Creating product ${productId}, calling evaluateCompliance...`);
-    const { finalStatus, complianceChecks, report } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
+    const { finalStatus, complianceChecks, report, evaluationId } = await evaluateCompliance(connection, productId, regionId ? parseInt(regionId as string) : null, productRow);
     
     // Save Compliance Report
     const [reportResult] = await connection.query<mysql.ResultSetHeader>(
@@ -220,7 +220,8 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
       );
       
       try {
-        await CaseWorkflowService.createCase(
+        await CaseWorkflowService.createCaseWithConnection(
+          connection,
           productId,
           reportId,
           v.regulationVersionId,
@@ -233,6 +234,12 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
         console.error(`[PRODUCT_CONTROLLER] Failed to spawn compliance case for rule ${v.ruleId}:`, err);
       }
     }
+
+    // Link report_id and set final timestamps on evaluation trace
+    await connection.query(
+      'UPDATE COMPLIANCE_EVALUATION_TRACE SET report_id = ?, case_creation_end_time = CURRENT_TIMESTAMP, end_time = CURRENT_TIMESTAMP WHERE evaluation_id = ?',
+      [reportId, evaluationId]
+    );
 
     // Save Analysis History
     await connection.query(
@@ -302,7 +309,7 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
     }
 
     console.log(`[PRODUCT_CONTROLLER] Updating product ${id}, calling evaluateCompliance...`);
-    const { finalStatus, complianceChecks, confidence_score, report } = await evaluateCompliance(connection, parseInt(id), productRow.region_id, productRow);
+    const { finalStatus, complianceChecks, confidence_score, report, evaluationId } = await evaluateCompliance(connection, parseInt(id), productRow.region_id, productRow);
     
     // Save Compliance Report
     const [reportResult] = await connection.query<mysql.ResultSetHeader>(
@@ -319,7 +326,8 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
       );
       
       try {
-        await CaseWorkflowService.createCase(
+        await CaseWorkflowService.createCaseWithConnection(
+          connection,
           parseInt(id),
           reportId,
           v.regulationVersionId,
@@ -332,6 +340,12 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
         console.error(`[PRODUCT_CONTROLLER] Failed to spawn compliance case for rule ${v.ruleId}:`, err);
       }
     }
+
+    // Link report_id and set final timestamps on evaluation trace
+    await connection.query(
+      'UPDATE COMPLIANCE_EVALUATION_TRACE SET report_id = ?, case_creation_end_time = CURRENT_TIMESTAMP, end_time = CURRENT_TIMESTAMP WHERE evaluation_id = ?',
+      [reportId, evaluationId]
+    );
 
     // Save Analysis History
     await connection.query(

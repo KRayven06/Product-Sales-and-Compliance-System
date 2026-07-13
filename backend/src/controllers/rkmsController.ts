@@ -133,3 +133,31 @@ export const approveDraft = asyncHandler(async (req: Request, res: Response) => 
     connection.release();
   }
 });
+
+export const getRuleCoverage = asyncHandler(async (req: Request, res: Response) => {
+  const pool = getDb();
+  
+  const [regs] = await pool.query<mysql.RowDataPacket[]>('SELECT count(*) as c FROM RKMS_Regulation');
+  const [versions] = await pool.query<mysql.RowDataPacket[]>('SELECT count(*) as c FROM RKMS_Regulation_Version');
+  const [clauses] = await pool.query<mysql.RowDataPacket[]>('SELECT count(*) as c FROM RKMS_Clause');
+  const [requirements] = await pool.query<mysql.RowDataPacket[]>('SELECT count(*) as c FROM RKMS_Requirement');
+  const [rules] = await pool.query<mysql.RowDataPacket[]>('SELECT count(*) as c FROM RKMS_Rule');
+  
+  const rulesImplemented = rules[0].c;
+  const coveragePercent = clauses[0].c > 0 ? Math.min(100, Math.round((rulesImplemented / clauses[0].c) * 100)) : 0;
+
+  res.json({
+    success: true,
+    data: {
+      totalRegulations: regs[0].c,
+      totalVersions: versions[0].c,
+      totalClauses: clauses[0].c,
+      totalRequirements: requirements[0].c,
+      totalRules: rules[0].c,
+      implementedRules: rulesImplemented,
+      unimplementedRules: Math.max(0, clauses[0].c - rulesImplemented),
+      coveragePercent
+    }
+  });
+});
+

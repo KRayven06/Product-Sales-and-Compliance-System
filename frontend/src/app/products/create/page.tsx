@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Package, ArrowLeft, Loader2, Check, Cpu, UtensilsCrossed, Landmark, Activity, UploadCloud, FileText, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -13,24 +13,11 @@ import { DocumentUploader } from "@/components/ui/document-uploader"
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useToast } from "@/components/ui/toast"
+import { referenceService, BootstrapData } from "@/services/referenceService"
 
 const STEPS = ['Basic Info', 'Business Info', 'Upload Documents', 'Review & Submit']
 
-const CATEGORY_ICONS: Record<string, any> = { SaaS: Cpu, Food: UtensilsCrossed, Healthcare: Activity, Fintech: Landmark }
-
-const CATEGORIES = [
-  { id: 'SaaS', label: 'Software / SaaS Product', desc: 'Cloud software, AI tools, automation platforms' },
-  { id: 'Food', label: 'Food & Beverage Product', desc: 'Consumables, packaged food, beverages' },
-  { id: 'Healthcare', label: 'Healthcare / Pharma Product', desc: 'Medical devices, pharma, health apps' },
-  { id: 'Fintech', label: 'Financial / Fintech Product', desc: 'Payments, banking, financial services' },
-]
-
-const SUPPORTED_REGIONS = [
-  { id: 1, name: 'Europe' },
-  { id: 2, name: 'India' },
-  { id: 3, name: 'USA' },
-  { id: 4, name: 'Global' }
-]
+const CATEGORY_ICONS: Record<string, any> = { Software: Cpu, Food: UtensilsCrossed, Healthcare: Activity, FinTech: Landmark }
 
 // Dynamic Business Info Fields based on Category with Regex validation
 const BUSINESS_FIELDS: Record<string, { id: string; label: string; placeholder: string; pattern?: RegExp; errorMessage?: string }[]> = {
@@ -45,36 +32,32 @@ const BUSINESS_FIELDS: Record<string, { id: string; label: string; placeholder: 
     { id: 'allergens', label: 'Allergens', placeholder: 'e.g. Peanuts, Dairy, Gluten' },
     { id: 'packagingType', label: 'Packaging Type', placeholder: 'e.g. Tetra Pak, Glass Bottle' },
   ],
-  Fintech: [
+  FinTech: [
     { id: 'paymentProcessing', label: 'Payment Processing Flow', placeholder: 'e.g. via Razorpay / Stripe' },
     { id: 'kycProcess', label: 'KYC / Onboarding Process', placeholder: 'e.g. Aadhaar eKYC, Video KYC' },
   ],
-  SaaS: [
+  Software: [
     { id: 'dataRetention', label: 'Data Retention Policy', placeholder: 'e.g. 30 days after deletion' },
     { id: 'userDataCollected', label: 'User Data Collected', placeholder: 'e.g. Name, Email, IP Address' },
     { id: 'hostingRegion', label: 'Cloud Hosting Region(s)', placeholder: 'e.g. AWS ap-south-1 (Mumbai)' },
   ]
 }
 
-// Allowed Document Types per Category
-const DOCUMENT_TYPES: Record<string, string[]> = {
-  Healthcare: ['Manufacturing License', 'Product Labels', 'GMP Certificate', 'CDSCO Registration', 'Certificate of Analysis'],
-  Food: ['FSSAI Certificate', 'Nutrition Sheet', 'Lab Test', 'Packaging Artwork'],
-  Fintech: ['Security Audit', 'KYC Policy', 'PCI Report', 'Risk Assessment'],
-  SaaS: ['Privacy Policy', 'ISO Certificate', 'SOC2 Report', 'Data Flow Diagram', 'Pen Test']
-}
-
 const MANDATORY_DOCUMENTS: Record<string, string[]> = {
   Healthcare: ['Manufacturing License', 'Product Labels', 'GMP Certificate'],
   Food: ['FSSAI Certificate', 'Nutrition Sheet'],
-  Fintech: ['Security Audit', 'Privacy Policy'],
-  SaaS: ['Privacy Policy', 'ISO Certificate']
+  FinTech: ['Security Audit', 'Privacy Policy'],
+  Software: ['Privacy Policy', 'ISO Certificate']
 }
 
 export default function CreateProductPage() {
   const router = useRouter()
   const { toast } = useToast()
   
+  const [bootstrap, setBootstrap] = useState<BootstrapData | null>(null)
+  const [bootstrapLoading, setBootstrapLoading] = useState(true)
+  const [bootstrapError, setBootstrapError] = useState(false)
+
   const [currentStep, setCurrentStep] = useState(0)
   const [loading, setLoading] = useState(false)
   
@@ -96,18 +79,48 @@ export default function CreateProductPage() {
   // Documents
   const [uploadedDocs, setUploadedDocs] = useState<Record<string, any>>({})
 
+  useEffect(() => {
+    loadBootstrap()
+  }, [])
+
+  const loadBootstrap = async () => {
+    try {
+      setBootstrapLoading(true)
+      setBootstrapError(false)
+      console.log('[REFERENCE] Loading bootstrap...')
+      const data = await referenceService.getBootstrap()
+      setBootstrap(data)
+      console.log(`[REFERENCE] Loaded\n${data.domains.length} domains\n${data.regions.length} regions\n${data.documentTypes.length} document types`)
+    } catch (e) {
+      console.error(e)
+      setBootstrapError(true)
+    } finally {
+      setBootstrapLoading(false)
+    }
+  }
+
   const handleNext = () => {
+    console.log('[DEBUG handleNext] currentStep:', currentStep);
+    console.log('[DEBUG handleNext] State values:', { productName, category, price, regionId, website, releaseDate });
+    
     if (currentStep === 0) {
-      if (!productName || !category || price === undefined || !regionId) {
+      const isMissingFields = !productName || !category || price === undefined || !regionId;
+      console.log('[DEBUG handleNext] Validation 1 (!productName || !category || price === undefined || !regionId):', isMissingFields);
+      if (isMissingFields) {
         toast({ title: "Missing Fields", description: "Please fill all required basic information.", variant: "destructive" })
         return
       }
 
-      if (website && !/^https?:\/\/.*/.test(website)) {
+      const isInvalidWebsite = website && !/^https?:\/\/.*/.test(website);
+      console.log('[DEBUG handleNext] Validation 2 (website && !/^https?:\\/\\/.*/.test(website)):', isInvalidWebsite);
+      if (isInvalidWebsite) {
         toast({ title: "Validation Error", description: "Website must be a valid HTTPS URL.", variant: "destructive" })
         return
       }
-      if (releaseDate && new Date(releaseDate) > new Date()) {
+      
+      const isInvalidDate = releaseDate && new Date(releaseDate) > new Date();
+      console.log('[DEBUG handleNext] Validation 3 (releaseDate && new Date(releaseDate) > new Date()):', isInvalidDate);
+      if (isInvalidDate) {
         toast({ title: "Validation Error", description: "Release Date cannot be in the future.", variant: "destructive" })
         return
       }
@@ -209,6 +222,23 @@ export default function CreateProductPage() {
   const mandatory = MANDATORY_DOCUMENTS[category] || []
   const missingDocs = mandatory.filter(d => !uploadedDocs[d])
 
+  if (bootstrapLoading) {
+    return (
+      <div className="flex-1 overflow-y-auto bg-background/50 flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    )
+  }
+
+  if (bootstrapError || !bootstrap) {
+    return (
+      <div className="flex-1 overflow-y-auto bg-background/50 flex flex-col items-center justify-center gap-4">
+        <p className="text-muted-foreground">Unable to load reference data.</p>
+        <Button onClick={loadBootstrap}>Retry</Button>
+      </div>
+    )
+  }
+
   return (
     <div className="flex-1 overflow-y-auto bg-background/50">
       <div className="max-w-4xl mx-auto p-4 md:p-8 space-y-6">
@@ -286,8 +316,8 @@ export default function CreateProductPage() {
                       <Select value={regionId} onValueChange={setRegionId}>
                         <SelectTrigger><SelectValue placeholder="Select primary region" /></SelectTrigger>
                         <SelectContent>
-                          {SUPPORTED_REGIONS.map(r => (
-                            <SelectItem key={r.id} value={r.id.toString()}>{r.name}</SelectItem>
+                          {bootstrap.regions.map(r => (
+                            <SelectItem key={r.region_id} value={r.region_id.toString()}>{r.region_name}</SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
@@ -308,21 +338,20 @@ export default function CreateProductPage() {
                   <div className="space-y-2 pt-2">
                     <Label>Product Category <span className="text-red-500">*</span></Label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-2">
-                      {CATEGORIES.map(cat => {
-                        const Icon = CATEGORY_ICONS[cat.id]
+                      {bootstrap.domains.map(cat => {
+                        const Icon = CATEGORY_ICONS[cat.name] || Package;
                         return (
                           <div
-                            key={cat.id}
-                            onClick={() => setCategory(cat.id)}
+                            key={cat.domain_id}
+                            onClick={() => setCategory(cat.name)}
                             className={`flex items-start gap-3 p-4 rounded-lg border-2 cursor-pointer transition-all
-                              ${category === cat.id ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'}`}
+                              ${category === cat.name ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'}`}
                           >
-                            <div className={`p-2 rounded-md shrink-0 ${category === cat.id ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
+                            <div className={`p-2 rounded-md shrink-0 ${category === cat.name ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}>
                               <Icon className="w-5 h-5" />
                             </div>
                             <div>
-                              <h3 className="font-semibold text-sm">{cat.label}</h3>
-                              <p className="text-xs text-muted-foreground mt-1">{cat.desc}</p>
+                              <h3 className="font-semibold text-sm">{cat.name}</h3>
                             </div>
                           </div>
                         )
@@ -381,15 +410,19 @@ export default function CreateProductPage() {
                 </div>
                 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {DOCUMENT_TYPES[category]?.map(doc => (
-                    <DocumentUploader
-                      key={doc}
-                      documentType={doc}
-                      isMandatory={mandatory.includes(doc)}
-                      onUploadComplete={(data) => handleDocumentUpload(doc, data)}
-                      onRemove={() => handleDocumentRemove(doc)}
-                    />
-                  ))}
+                  {bootstrap.documentTypes && bootstrap.documentTypes.length > 0 ? (
+                    bootstrap.documentTypes.map(doc => (
+                      <DocumentUploader
+                        key={doc.type_id}
+                        documentType={doc.name}
+                        isMandatory={mandatory.includes(doc.name)}
+                        onUploadComplete={(data) => handleDocumentUpload(doc.name, data)}
+                        onRemove={() => handleDocumentRemove(doc.name)}
+                      />
+                    ))
+                  ) : (
+                    <p className="text-muted-foreground text-sm col-span-full">No document types available.</p>
+                  )}
                 </div>
                 
                 <div className="bg-muted p-4 rounded-md flex gap-3 text-sm mt-4">
@@ -417,7 +450,7 @@ export default function CreateProductPage() {
                     <ul className="space-y-2 text-sm">
                       <li><span className="text-muted-foreground">Name:</span> {productName}</li>
                       <li><span className="text-muted-foreground">Category:</span> {category}</li>
-                      <li><span className="text-muted-foreground">Market:</span> {SUPPORTED_REGIONS.find(r => r.id.toString() === regionId)?.name}</li>
+                      <li><span className="text-muted-foreground">Market:</span> {bootstrap.regions.find(r => r.region_id.toString() === regionId)?.region_name}</li>
                     </ul>
                   </div>
                   <div>

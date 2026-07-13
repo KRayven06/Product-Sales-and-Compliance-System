@@ -5,7 +5,8 @@ import fs from 'fs'
 import apiRoutes from './routes/api'
 import { errorHandler } from './middlewares/errorHandler'
 
-console.log("RESTARTING SERVER TO FIX DB SCHEMA FOREIGN KEY CHECKS!!");
+// TRIGGER RESTART
+console.log("RESTARTING SERVER TO FIX DB SCHEMA FOREIGN KEY CHECKS!!!");
 console.log('[Server] Booting up...');
 
 const app = express()

@@ -11,6 +11,13 @@ DROP TRIGGER IF EXISTS trg_product_insert;
 DROP TRIGGER IF EXISTS trg_product_update;
 DROP TRIGGER IF EXISTS trg_sale_product_quantity;
 
+DROP TABLE IF EXISTS RULE_EXECUTION_LOG;
+DROP TABLE IF EXISTS COMPLIANCE_EVALUATION_TRACE;
+DROP TABLE IF EXISTS OCR_EVALUATION_TRACE;
+DROP TABLE IF EXISTS REGULATION_MATCHING_TRACE;
+DROP TABLE IF EXISTS RKMS_TEST_CASE;
+DROP TABLE IF EXISTS RKMS_REFERENCE_DATASET;
+
 DROP TABLE IF EXISTS COMPLIANCE_CASE_ATTACHMENT;
 DROP TABLE IF EXISTS COMPLIANCE_CASE_COMMENT;
 DROP TABLE IF EXISTS COMPLIANCE_CASE_HISTORY;
@@ -440,6 +447,142 @@ CREATE TABLE COMPLIANCE_CASE_ATTACHMENT (
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_cca_case FOREIGN KEY (case_id) REFERENCES COMPLIANCE_CASE(case_id) ON DELETE CASCADE,
     CONSTRAINT fk_cca_user FOREIGN KEY (uploaded_by) REFERENCES Users(user_id) ON DELETE SET NULL
+);
+
+-- 18. COMPLIANCE_EVALUATION_TRACE
+CREATE TABLE COMPLIANCE_EVALUATION_TRACE (
+    evaluation_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    report_id INT NULL,
+    uploaded_documents JSON,
+    ocr_status VARCHAR(50),
+    canonical_fields JSON,
+    matched_regulations INT DEFAULT 0,
+    matched_regulation_versions INT DEFAULT 0,
+    matched_sections INT DEFAULT 0,
+    matched_clauses INT DEFAULT 0,
+    matched_requirements INT DEFAULT 0,
+    matched_rules INT DEFAULT 0,
+    executed_rules INT DEFAULT 0,
+    passed_rules INT DEFAULT 0,
+    failed_rules INT DEFAULT 0,
+    skipped_rules INT DEFAULT 0,
+    final_compliance_score DECIMAL(5,2),
+    final_status VARCHAR(50),
+    error_reason TEXT NULL,
+    
+    -- Execution timestamps
+    start_time TIMESTAMP NULL,
+    ocr_end_time TIMESTAMP NULL,
+    parser_end_time TIMESTAMP NULL,
+    mapping_end_time TIMESTAMP NULL,
+    reg_matching_end_time TIMESTAMP NULL,
+    rule_eval_end_time TIMESTAMP NULL,
+    case_creation_end_time TIMESTAMP NULL,
+    end_time TIMESTAMP NULL,
+    
+    CONSTRAINT fk_cet_prod FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cet_report FOREIGN KEY (report_id) REFERENCES Compliance_Report(report_id) ON DELETE SET NULL
+);
+
+-- 19. RULE_EXECUTION_LOG
+CREATE TABLE RULE_EXECUTION_LOG (
+    log_id INT AUTO_INCREMENT PRIMARY KEY,
+    evaluation_id INT NOT NULL,
+    rule_id INT NOT NULL,
+    regulation_id INT NULL,
+    version_id INT NULL,
+    section_id INT NULL,
+    clause_id INT NULL,
+    requirement_id INT NULL,
+    rule_name VARCHAR(255),
+    expected_value TEXT,
+    actual_value TEXT,
+    operator VARCHAR(50),
+    status ENUM('PASS', 'FAIL', 'SKIPPED') NOT NULL,
+    reason TEXT,
+    evidence_used JSON,
+    confidence DECIMAL(5,2),
+    execution_time_ms INT,
+    skip_reason VARCHAR(100),
+    CONSTRAINT fk_rel_eval FOREIGN KEY (evaluation_id) REFERENCES COMPLIANCE_EVALUATION_TRACE(evaluation_id) ON DELETE CASCADE,
+    CONSTRAINT fk_rel_rule FOREIGN KEY (rule_id) REFERENCES RKMS_Rule(rule_id) ON DELETE CASCADE
+);
+
+-- 20. OCR_EVALUATION_TRACE
+CREATE TABLE OCR_EVALUATION_TRACE (
+    ocr_trace_id INT AUTO_INCREMENT PRIMARY KEY,
+    document_id INT NOT NULL,
+    raw_ocr_json JSON,
+    detected_key VARCHAR(255),
+    matched_alias VARCHAR(255),
+    canonical_field VARCHAR(255),
+    confidence DECIMAL(5,2),
+    status ENUM('ACCEPTED', 'REJECTED', 'IGNORED') DEFAULT 'IGNORED',
+    reason TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_oet_doc FOREIGN KEY (document_id) REFERENCES Document(document_id) ON DELETE CASCADE
+);
+
+-- 21. REGULATION_MATCHING_TRACE
+CREATE TABLE REGULATION_MATCHING_TRACE (
+    match_id INT AUTO_INCREMENT PRIMARY KEY,
+    evaluation_id INT NOT NULL,
+    domain_id INT,
+    region_id INT,
+    authorities_found INT DEFAULT 0,
+    regulations_found INT DEFAULT 0,
+    versions_found INT DEFAULT 0,
+    sections_found INT DEFAULT 0,
+    clauses_found INT DEFAULT 0,
+    requirements_found INT DEFAULT 0,
+    rules_found INT DEFAULT 0,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rmt_eval FOREIGN KEY (evaluation_id) REFERENCES COMPLIANCE_EVALUATION_TRACE(evaluation_id) ON DELETE CASCADE
+);
+
+-- 22. RKMS_TEST_CASE
+CREATE TABLE RKMS_TEST_CASE (
+    test_id INT AUTO_INCREMENT PRIMARY KEY,
+    test_name VARCHAR(255) NOT NULL,
+    domain_id INT NOT NULL,
+    region_id INT NOT NULL,
+    expected_result ENUM('PASS', 'FAIL', 'PARTIAL') NOT NULL,
+    
+    -- Ground truth references
+    ref_regulation_id INT,
+    ref_version_id INT,
+    ref_section_id INT,
+    ref_clause_id INT,
+    ref_req_id INT,
+    ref_rule_id INT,
+    ref_evidence_type_id INT,
+    
+    expected_canonical_fields JSON,
+    expected_violations JSON,
+    expected_compliance_score DECIMAL(5,2),
+    
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_tc_domain FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE,
+    CONSTRAINT fk_tc_region FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE CASCADE
+);
+
+-- 23. RKMS_REFERENCE_DATASET
+CREATE TABLE RKMS_REFERENCE_DATASET (
+    dataset_id INT AUTO_INCREMENT PRIMARY KEY,
+    document_name VARCHAR(255) NOT NULL,
+    domain_id INT NOT NULL,
+    region_id INT NOT NULL,
+    expected_fields JSON,
+    expected_rules JSON,
+    expected_score DECIMAL(5,2),
+    expected_status ENUM('COMPLIANT', 'NON_COMPLIANT', 'PARTIALLY_COMPLIANT') NOT NULL,
+    reference_document_path TEXT,
+    last_verified TIMESTAMP NULL,
+    verified_by VARCHAR(100),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_rd_domain FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE,
+    CONSTRAINT fk_rd_region FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE CASCADE
 );
 
 -- TRIGGERS

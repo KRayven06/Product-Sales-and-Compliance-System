@@ -1,5 +1,10 @@
-export function parseTextractResponse(json: any): Record<string, string> {
-  const parsedFields: Record<string, string> = {};
+export interface ExtractedField {
+  value: string;
+  confidence: number;
+}
+
+export function parseTextractResponse(json: any): Record<string, ExtractedField> {
+  const parsedFields: Record<string, ExtractedField> = {};
 
   if (!json?.Blocks || !Array.isArray(json.Blocks)) {
     console.warn('[TEXTRACT_PARSER] Invalid Textract response structure: Missing Blocks array');
@@ -79,7 +84,10 @@ export function parseTextractResponse(json: any): Record<string, string> {
                 if (valueResult.confidence >= 80) {
                   const normalizedKey = cleanKey(keyResult.text);
                   if (normalizedKey && valueResult.text) {
-                    parsedFields[normalizedKey] = valueResult.text;
+                    parsedFields[normalizedKey] = {
+                      value: valueResult.text,
+                      confidence: valueResult.confidence
+                    };
                   }
                 } else {
                   console.log(`[TEXTRACT] Ignored key '${keyResult.text}' due to low confidence (${valueResult.confidence.toFixed(1)}%)`);
@@ -115,7 +123,10 @@ export function parseTextractResponse(json: any): Record<string, string> {
           const key = cleanKey(parts[0]);
           const value = parts.slice(1).join(':').trim();
           if (key && value && !parsedFields[key]) {
-            parsedFields[key] = value;
+            parsedFields[key] = {
+              value: value,
+              confidence: 100
+            };
           }
         }
       }

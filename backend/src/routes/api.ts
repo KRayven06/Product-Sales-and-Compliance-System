@@ -7,11 +7,13 @@ import { getDashboardSummary, getGraphData } from '../controllers/dashboardContr
 import { getRegions } from '../controllers/regionController';
 import { uploadDocument, upload } from '../controllers/uploadController';
 import { protect, adminOnly } from '../middlewares/authMiddleware';
-import { uploadRegulationPdf, getDrafts, approveDraft } from '../controllers/rkmsController';
+import { uploadRegulationPdf, getDrafts, approveDraft, getRuleCoverage } from '../controllers/rkmsController';
 import { getDocumentMetadata, getDocumentJson, extractDocumentManual } from '../controllers/documentController';
+import { getEvaluationTrace, getRuleLogs, getOcrTrace, getTestCases, runValidationTests, runE2ETests, getVerificationDashboard, getRuleExplanation } from '../controllers/debugController';
 import adminRoutes from './adminRoutes';
 import caseRoutes from './caseRoutes';
 import riskRoutes from './riskRoutes';
+import referenceRoutes from './referenceRoutes';
 
 const router = Router();
 
@@ -23,6 +25,9 @@ router.use('/cases', caseRoutes);
 
 // Risk Dashboard Routes
 router.use('/risk', riskRoutes);
+
+// Reference Data Routes
+router.use('/reference', referenceRoutes);
 
 // Public Auth route
 router.post('/login', login);
@@ -66,5 +71,21 @@ router.post('/sale', createSale);
 router.post('/rkms/ingest', uploadRegulationPdf);
 router.get('/rkms/drafts', getDrafts);
 router.post('/rkms/approve/:draftId', approveDraft);
+router.get('/rkms/coverage', getRuleCoverage);
+
+// Debug & Validation
+router.get('/debug/evaluation-trace/:id', getEvaluationTrace);
+router.get('/debug/rule-logs/:evaluationId', getRuleLogs);
+router.get('/debug/rule-explanation/:evaluationId/:ruleId', getRuleExplanation);
+router.get('/debug/ocr-trace/:documentId', getOcrTrace);
+router.get('/debug/test-cases', getTestCases);
+router.get('/debug/run-tests', runValidationTests);
+router.post('/debug/run-e2e', runE2ETests);
+router.get('/debug/verification-dashboard', getVerificationDashboard);
+
+// Debug API aliases (short names)
+router.get('/debug/evaluation/:id', getEvaluationTrace);
+router.get('/debug/rules/:evaluationId', getRuleLogs);
+router.get('/debug/ocr/:documentId', getOcrTrace);
 
 export default router;

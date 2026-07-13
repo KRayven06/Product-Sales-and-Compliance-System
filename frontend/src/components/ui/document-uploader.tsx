@@ -38,7 +38,7 @@ export function DocumentUploader({ documentType, isMandatory, onUploadComplete, 
       formData.append('file', selected)
       formData.append('type', documentType)
 
-      const res = await fetch('/api/upload', {
+      const res = await fetch('http://localhost:4000/api/upload', {
         method: 'POST',
         body: formData
       }).then(r => r.json())

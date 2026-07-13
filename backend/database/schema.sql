@@ -11,13 +11,20 @@ DROP TRIGGER IF EXISTS trg_product_insert;
 DROP TRIGGER IF EXISTS trg_product_update;
 DROP TRIGGER IF EXISTS trg_sale_product_quantity;
 
--- Drop tables if exist to allow clean initialization
+DROP TABLE IF EXISTS COMPLIANCE_CASE_ATTACHMENT;
+DROP TABLE IF EXISTS COMPLIANCE_CASE_COMMENT;
+DROP TABLE IF EXISTS COMPLIANCE_CASE_HISTORY;
+DROP TABLE IF EXISTS COMPLIANCE_CASE;
 DROP TABLE IF EXISTS Audit_Log;
 DROP TABLE IF EXISTS Analysis_History;
 DROP TABLE IF EXISTS Violation;
 DROP TABLE IF EXISTS Compliance_Report;
+DROP TABLE IF EXISTS DOCUMENT_STATUS_HISTORY;
+DROP TABLE IF EXISTS DOCUMENT_TYPE;
 DROP TABLE IF EXISTS OCR_JOB;
 DROP TABLE IF EXISTS Document;
+DROP TABLE IF EXISTS Regulation_Draft;
+DROP TABLE IF EXISTS RKMS_Canonical_Alias;
 DROP TABLE IF EXISTS RKMS_Rule_Evidence;
 DROP TABLE IF EXISTS RKMS_Rule;
 DROP TABLE IF EXISTS RKMS_Requirement;
@@ -25,8 +32,7 @@ DROP TABLE IF EXISTS RKMS_Clause;
 DROP TABLE IF EXISTS RKMS_Section;
 DROP TABLE IF EXISTS RKMS_Regulation_Version;
 DROP TABLE IF EXISTS RKMS_Regulation;
-DROP TABLE IF EXISTS Canonical_Field_Mapping;
-DROP TABLE IF EXISTS Regulation_Draft;
+DROP TABLE IF EXISTS RKMS_Authority;
 DROP TABLE IF EXISTS RKMS_Domain;
 DROP TABLE IF EXISTS Compliance_Rule;
 DROP TABLE IF EXISTS Regulation;
@@ -126,13 +132,27 @@ CREATE TABLE RKMS_Domain (
     name VARCHAR(100) NOT NULL UNIQUE
 );
 
+-- 8a. RKMS_Authority
+CREATE TABLE RKMS_Authority (
+    authority_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL,
+    country VARCHAR(100),
+    region_id INT NOT NULL,
+    domain_id INT NOT NULL,
+    FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE CASCADE,
+    FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE
+);
+
 -- 9. RKMS_Regulation
 CREATE TABLE RKMS_Regulation (
     regulation_id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(255) NOT NULL,
-    authority VARCHAR(255),
+    regulation_code VARCHAR(100),
+    official_source_url TEXT,
+    authority_id INT,
     domain_id INT NOT NULL,
     region_id INT NOT NULL,
+    FOREIGN KEY (authority_id) REFERENCES RKMS_Authority(authority_id) ON DELETE SET NULL,
     FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE,
     FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE CASCADE
 );
@@ -144,8 +164,10 @@ CREATE TABLE RKMS_Regulation_Version (
     version_string VARCHAR(50) NOT NULL,
     publication_date DATE,
     effective_date DATE,
-    status VARCHAR(50) DEFAULT 'ACTIVE',
+    expiry_date DATE,
+    status ENUM('DRAFT', 'ACTIVE', 'DEPRECATED', 'SUPERSEDED') DEFAULT 'DRAFT',
     pdf_s3_url TEXT,
+    pdf_sha256_hash VARCHAR(255),
     document_hash VARCHAR(255),
     superseded_by INT,
     language VARCHAR(50) DEFAULT 'en',
@@ -192,6 +214,7 @@ CREATE TABLE RKMS_Rule (
     severity VARCHAR(50),
     weight INT DEFAULT 10,
     recommendation TEXT,
+    rule_version VARCHAR(50) DEFAULT '1.0',
     status VARCHAR(50) DEFAULT 'ACTIVE',
     FOREIGN KEY (req_id) REFERENCES RKMS_Requirement(req_id) ON DELETE CASCADE
 );
@@ -200,14 +223,15 @@ CREATE TABLE RKMS_Rule (
 CREATE TABLE RKMS_Rule_Evidence (
     evidence_id INT AUTO_INCREMENT PRIMARY KEY,
     rule_id INT NOT NULL,
-    document_type_needed VARCHAR(100),
-    FOREIGN KEY (rule_id) REFERENCES RKMS_Rule(rule_id) ON DELETE CASCADE
+    type_id INT NOT NULL,
+    FOREIGN KEY (rule_id) REFERENCES RKMS_Rule(rule_id) ON DELETE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES DOCUMENT_TYPE(type_id) ON DELETE CASCADE
 );
 
--- 9g. Canonical_Field_Mapping
-CREATE TABLE Canonical_Field_Mapping (
-    mapping_id INT AUTO_INCREMENT PRIMARY KEY,
-    raw_textract_key VARCHAR(255) NOT NULL,
+-- 9g. RKMS_Canonical_Alias
+CREATE TABLE RKMS_Canonical_Alias (
+    alias_id INT AUTO_INCREMENT PRIMARY KEY,
+    alias_name VARCHAR(255) NOT NULL,
     canonical_field VARCHAR(255) NOT NULL,
     domain_id INT NOT NULL,
     FOREIGN KEY (domain_id) REFERENCES RKMS_Domain(domain_id) ON DELETE CASCADE
@@ -228,46 +252,82 @@ CREATE TABLE Regulation_Draft (
     FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE CASCADE
 );
 
--- 10. Document
+-- 10. DOCUMENT_TYPE
+CREATE TABLE DOCUMENT_TYPE (
+    type_id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100) NOT NULL UNIQUE,
+    description TEXT
+);
+
+-- 10a. Document
 CREATE TABLE Document (
     document_id INT AUTO_INCREMENT PRIMARY KEY,
     product_id INT NULL,
     document_type VARCHAR(100),
     original_filename VARCHAR(255),
+    stored_filename VARCHAR(255),
     mime_type VARCHAR(100),
+    file_extension VARCHAR(50),
     file_size INT,
+    sha256_hash VARCHAR(255),
     s3_bucket VARCHAR(255),
     s3_key VARCHAR(255),
     s3_url TEXT,
+    storage_provider VARCHAR(100) DEFAULT 'AWS S3',
+    storage_region VARCHAR(100),
+    document_version INT DEFAULT 1,
     uploaded_by INT NULL,
-    status ENUM('UPLOADING', 'UPLOADED', 'PENDING_EXTRACTION', 'OCR_IN_PROGRESS', 'OCR_COMPLETED', 'NORMALIZED', 'VALIDATED', 'COMPLIANCE_ANALYZED', 'FAILED') DEFAULT 'UPLOADED',
+    status ENUM('UPLOADING', 'UPLOADED', 'OCR_PENDING', 'OCR_RUNNING', 'OCR_COMPLETED', 'NORMALIZED', 'READY_FOR_COMPLIANCE', 'COMPLIANCE_RUNNING', 'COMPLIANCE_COMPLETED', 'ARCHIVED', 'FAILED') DEFAULT 'UPLOADED',
     
-    -- OCR Tracking
+    -- Status Tracking
     ocr_status ENUM('NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'FAILED') DEFAULT 'NOT_STARTED',
+    compliance_status ENUM('PENDING', 'RUNNING', 'COMPLETED', 'FAILED') DEFAULT 'PENDING',
+    
+    -- OCR Metadata
     raw_ocr_s3_key VARCHAR(255) NULL,
+    canonical_json_s3_key VARCHAR(255) NULL,
     page_count INT DEFAULT 0,
+    words_count INT DEFAULT 0,
+    line_count INT DEFAULT 0,
     blocks_count INT DEFAULT 0,
     tables_count INT DEFAULT 0,
     forms_count INT DEFAULT 0,
-    words_count INT DEFAULT 0,
     confidence_average DECIMAL(5,2) NULL,
     textract_job_id VARCHAR(255),
     
     uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_doc_prod FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE
 );
 
--- 10a. OCR_JOB
+-- 10b. DOCUMENT_STATUS_HISTORY
+CREATE TABLE DOCUMENT_STATUS_HISTORY (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    document_id INT NOT NULL,
+    old_status VARCHAR(50),
+    new_status VARCHAR(50) NOT NULL,
+    changed_by INT NULL,
+    changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    reason TEXT,
+    CONSTRAINT fk_history_doc FOREIGN KEY (document_id) REFERENCES Document(document_id) ON DELETE CASCADE
+);
+
+-- 10c. OCR_JOB
 CREATE TABLE OCR_JOB (
     job_id INT AUTO_INCREMENT PRIMARY KEY,
     document_id INT NOT NULL,
     status ENUM('PENDING', 'RUNNING', 'COMPLETED', 'FAILED') DEFAULT 'PENDING',
     started_at TIMESTAMP NULL,
     finished_at TIMESTAMP NULL,
-    duration INT NULL,
+    duration_ms INT NULL,
+    engine VARCHAR(100) DEFAULT 'AWS Textract',
+    engine_version VARCHAR(50) DEFAULT '1.0',
+    pages_processed INT DEFAULT 0,
+    blocks_processed INT DEFAULT 0,
+    confidence_average DECIMAL(5,2) NULL,
+    aws_request_id VARCHAR(255),
     error_message TEXT,
     textract_job_id VARCHAR(255),
-    pages_processed INT DEFAULT 0,
     retry_count INT DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT fk_ocr_job_doc FOREIGN KEY (document_id) REFERENCES Document(document_id) ON DELETE CASCADE
@@ -317,6 +377,69 @@ CREATE TABLE Audit_Log (
     record_id INT NOT NULL,
     action_timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     details TEXT
+);
+
+-- 14. COMPLIANCE_CASE
+CREATE TABLE COMPLIANCE_CASE (
+    case_id INT AUTO_INCREMENT PRIMARY KEY,
+    product_id INT NOT NULL,
+    report_id INT NOT NULL,
+    regulation_version_id INT NOT NULL,
+    rule_id INT NOT NULL,
+    document_id INT,
+    title VARCHAR(255) NOT NULL,
+    description TEXT,
+    severity VARCHAR(50),
+    priority VARCHAR(50) DEFAULT 'MEDIUM',
+    status ENUM('OPEN', 'IN_PROGRESS', 'PENDING_REVIEW', 'RESOLVED', 'CLOSED', 'REJECTED') DEFAULT 'OPEN',
+    owner_id INT,
+    due_date DATE,
+    resolution_notes TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    closed_at TIMESTAMP NULL,
+    CONSTRAINT fk_cc_prod FOREIGN KEY (product_id) REFERENCES Product(product_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cc_report FOREIGN KEY (report_id) REFERENCES Compliance_Report(report_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cc_version FOREIGN KEY (regulation_version_id) REFERENCES RKMS_Regulation_Version(version_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cc_rule FOREIGN KEY (rule_id) REFERENCES RKMS_Rule(rule_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cc_doc FOREIGN KEY (document_id) REFERENCES Document(document_id) ON DELETE SET NULL,
+    CONSTRAINT fk_cc_owner FOREIGN KEY (owner_id) REFERENCES Users(user_id) ON DELETE SET NULL
+);
+
+-- 15. COMPLIANCE_CASE_HISTORY
+CREATE TABLE COMPLIANCE_CASE_HISTORY (
+    history_id INT AUTO_INCREMENT PRIMARY KEY,
+    case_id INT NOT NULL,
+    old_status VARCHAR(50),
+    new_status VARCHAR(50) NOT NULL,
+    changed_by INT,
+    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    reason TEXT,
+    CONSTRAINT fk_cch_case FOREIGN KEY (case_id) REFERENCES COMPLIANCE_CASE(case_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cch_user FOREIGN KEY (changed_by) REFERENCES Users(user_id) ON DELETE SET NULL
+);
+
+-- 16. COMPLIANCE_CASE_COMMENT
+CREATE TABLE COMPLIANCE_CASE_COMMENT (
+    comment_id INT AUTO_INCREMENT PRIMARY KEY,
+    case_id INT NOT NULL,
+    user_id INT,
+    message TEXT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_ccc_case FOREIGN KEY (case_id) REFERENCES COMPLIANCE_CASE(case_id) ON DELETE CASCADE,
+    CONSTRAINT fk_ccc_user FOREIGN KEY (user_id) REFERENCES Users(user_id) ON DELETE SET NULL
+);
+
+-- 17. COMPLIANCE_CASE_ATTACHMENT
+CREATE TABLE COMPLIANCE_CASE_ATTACHMENT (
+    attachment_id INT AUTO_INCREMENT PRIMARY KEY,
+    case_id INT NOT NULL,
+    uploaded_by INT,
+    s3_url TEXT NOT NULL,
+    file_name VARCHAR(255),
+    uploaded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_cca_case FOREIGN KEY (case_id) REFERENCES COMPLIANCE_CASE(case_id) ON DELETE CASCADE,
+    CONSTRAINT fk_cca_user FOREIGN KEY (uploaded_by) REFERENCES Users(user_id) ON DELETE SET NULL
 );
 
 -- TRIGGERS

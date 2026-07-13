@@ -9,8 +9,20 @@ import { uploadDocument, upload } from '../controllers/uploadController';
 import { protect, adminOnly } from '../middlewares/authMiddleware';
 import { uploadRegulationPdf, getDrafts, approveDraft } from '../controllers/rkmsController';
 import { getDocumentMetadata, getDocumentJson, extractDocumentManual } from '../controllers/documentController';
+import adminRoutes from './adminRoutes';
+import caseRoutes from './caseRoutes';
+import riskRoutes from './riskRoutes';
 
 const router = Router();
+
+// Admin Routes
+router.use('/admin', adminRoutes);
+
+// Compliance Case Routes
+router.use('/cases', caseRoutes);
+
+// Risk Dashboard Routes
+router.use('/risk', riskRoutes);
 
 // Public Auth route
 router.post('/login', login);

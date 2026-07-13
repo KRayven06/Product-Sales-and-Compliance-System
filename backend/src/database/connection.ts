@@ -58,7 +58,9 @@ export async function initDb(): Promise<mysql.Pool> {
       
       // The first part is standard SQL
       if (parts[0].trim()) {
+        fs.writeFileSync('initDb_debug.txt', 'BEFORE QUERY\n');
         await initConnection.query(parts[0])
+        fs.appendFileSync('initDb_debug.txt', 'AFTER QUERY\n');
       }
       
       // The remaining parts are triggers ending with '//\nDELIMITER ;'
@@ -98,6 +100,7 @@ export async function initDb(): Promise<mysql.Pool> {
 
     return pool
   } catch (error: any) {
+    fs.writeFileSync('initDb_error.txt', error.stack || error.message);
     console.error('Error initializing database:')
     console.error('SQL Message:', error.sqlMessage)
     console.error('SQL Code:', error.code)

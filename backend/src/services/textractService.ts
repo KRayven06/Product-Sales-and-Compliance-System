@@ -17,9 +17,15 @@ export async function extractDocument(pool: any, documentId: number) {
     throw new Error(`Document ${documentId} is missing S3 bucket/key. Cannot perform OCR.`);
   }
 
-  // 2. Create OCR_JOB
+  // 2. Create OCR_JOB and set Document status to OCR_RUNNING
+  await pool.query(
+    `INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'OCR_PENDING', 'OCR_RUNNING', 'Starting AWS Textract')`,
+    [documentId]
+  );
+  await pool.query(`UPDATE Document SET status = 'OCR_RUNNING', ocr_status = 'IN_PROGRESS' WHERE document_id = ?`, [documentId]);
+  
   const [jobResult] = await pool.query(
-    `INSERT INTO OCR_JOB (document_id, status, started_at) VALUES (?, 'RUNNING', CURRENT_TIMESTAMP)`,
+    `INSERT INTO OCR_JOB (document_id, status, started_at, engine, engine_version) VALUES (?, 'RUNNING', CURRENT_TIMESTAMP, 'AWS Textract', '1.0')`,
     [documentId]
   );
   const jobId = jobResult.insertId;
@@ -55,13 +61,16 @@ export async function extractDocument(pool: any, documentId: number) {
     let confidenceSum = 0;
     let confidenceCount = 0;
 
-    for (const block of blocks) {
-      if (block.BlockType === 'PAGE') pageCount++;
-      if (block.BlockType === 'TABLE') tablesCount++;
-      if (block.BlockType === 'KEY_VALUE_SET') formsCount++;
-      if (block.BlockType === 'WORD') wordsCount++;
-      
-      if (block.Confidence !== undefined) {
+      let lineCount = 0;
+
+      for (const block of blocks) {
+        if (block.BlockType === 'PAGE') pageCount++;
+        if (block.BlockType === 'TABLE') tablesCount++;
+        if (block.BlockType === 'KEY_VALUE_SET') formsCount++;
+        if (block.BlockType === 'WORD') wordsCount++;
+        if (block.BlockType === 'LINE') lineCount++;
+        
+        if (block.Confidence !== undefined) {
         confidenceSum += block.Confidence;
         confidenceCount++;
       }
@@ -85,9 +94,11 @@ export async function extractDocument(pool: any, documentId: number) {
     console.log(`[TEXTRACT] Updating OCR_JOB and Document tables`);
     const duration = Date.now() - startTime;
     const textractJobId = response.DocumentMetadata?.Pages ? 'SYNC_ANALYZE' : 'UNKNOWN';
+    const awsRequestId = response.$metadata?.requestId || 'UNKNOWN';
 
     await pool.query(
       `UPDATE Document SET 
+        status = 'OCR_COMPLETED',
         ocr_status = 'COMPLETED',
         raw_ocr_s3_key = ?,
         page_count = ?,
@@ -95,27 +106,37 @@ export async function extractDocument(pool: any, documentId: number) {
         tables_count = ?,
         forms_count = ?,
         words_count = ?,
+        line_count = ?,
         confidence_average = ?,
         textract_job_id = ?
        WHERE document_id = ?`,
-      [resultS3Key, pageCount, blocksCount, tablesCount, formsCount, wordsCount, confidenceAverage, textractJobId, documentId]
+      [resultS3Key, pageCount, blocksCount, tablesCount, formsCount, wordsCount, lineCount, confidenceAverage, textractJobId, documentId]
+    );
+    
+    await pool.query(
+      `INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'OCR_RUNNING', 'OCR_COMPLETED', 'AWS Textract completed successfully')`,
+      [documentId]
     );
 
     await pool.query(
-      `UPDATE OCR_JOB SET status = 'COMPLETED', finished_at = CURRENT_TIMESTAMP, duration = ?, pages_processed = ? WHERE job_id = ?`,
-      [duration, pageCount, jobId]
+      `UPDATE OCR_JOB SET status = 'COMPLETED', finished_at = CURRENT_TIMESTAMP, duration_ms = ?, pages_processed = ?, blocks_processed = ?, confidence_average = ?, aws_request_id = ? WHERE job_id = ?`,
+      [duration, pageCount, blocksCount, confidenceAverage, awsRequestId, jobId]
     );
     console.log(`[TEXTRACT] Completed successfully for doc ${documentId}`);
 
-    return { success: true, s3Key: resultS3Key, metadata: { pageCount, blocksCount, tablesCount, formsCount, wordsCount, confidenceAverage } };
+    return { success: true, s3Key: resultS3Key, metadata: { pageCount, blocksCount, tablesCount, formsCount, wordsCount, lineCount, confidenceAverage } };
 
   } catch (error: any) {
     const duration = Date.now() - startTime;
     const errorMessage = error.message || 'Unknown Textract Error';
 
-    await pool.query(`UPDATE Document SET ocr_status = 'FAILED' WHERE document_id = ?`, [documentId]);
+    await pool.query(`UPDATE Document SET status = 'FAILED', ocr_status = 'FAILED' WHERE document_id = ?`, [documentId]);
     await pool.query(
-      `UPDATE OCR_JOB SET status = 'FAILED', finished_at = CURRENT_TIMESTAMP, duration = ?, error_message = ? WHERE job_id = ?`,
+      `INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'OCR_RUNNING', 'FAILED', ?)`,
+      [documentId, errorMessage]
+    );
+    await pool.query(
+      `UPDATE OCR_JOB SET status = 'FAILED', finished_at = CURRENT_TIMESTAMP, duration_ms = ?, error_message = ? WHERE job_id = ?`,
       [duration, errorMessage, jobId]
     );
     throw error;

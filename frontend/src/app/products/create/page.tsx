@@ -102,10 +102,7 @@ export default function CreateProductPage() {
         toast({ title: "Missing Fields", description: "Please fill all required basic information.", variant: "destructive" })
         return
       }
-      if (productName.length < 3) {
-        toast({ title: "Validation Error", description: "Product name must be at least 3 characters.", variant: "destructive" })
-        return
-      }
+
       if (website && !/^https?:\/\/.*/.test(website)) {
         toast({ title: "Validation Error", description: "Website must be a valid HTTPS URL.", variant: "destructive" })
         return

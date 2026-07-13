@@ -64,9 +64,16 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
   let extractedFields: any = {};
   for (const doc of documents) {
     console.log(`[16] Processing document ID: ${doc.document_id}, product_id: ${doc.product_id}, ocr_status: ${doc.ocr_status}`);
-    if (doc.ocr_status !== 'COMPLETED' && doc.ocr_status !== 'FAILED') {
+    if (doc.status === 'UPLOADED' || doc.status === 'OCR_PENDING' || doc.ocr_status === 'NOT_STARTED') {
       try {
         console.log(`[17] About to call Textract for doc ${doc.document_id}`);
+        if (doc.status === 'UPLOADED' || doc.ocr_status === 'NOT_STARTED') {
+           await pool.query(`UPDATE Document SET status = 'OCR_PENDING' WHERE document_id = ?`, [doc.document_id]);
+           await pool.query(
+             `INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, ?, 'OCR_PENDING', 'Compliance analysis requested')`,
+             [doc.document_id, doc.status]
+           );
+        }
         await extractDocument(pool, doc.document_id);
         console.log(`[18] Textract returned for doc ${doc.document_id}`);
       } catch (err) {
@@ -93,6 +100,10 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
                 extractedFields[key] = value;
               }
             }
+            
+            await pool.query(`UPDATE Document SET status = 'NORMALIZED' WHERE document_id = ?`, [updatedDoc.document_id]);
+            await pool.query(`INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'OCR_COMPLETED', 'NORMALIZED', 'Canonical fields normalized')`, [updatedDoc.document_id]);
+            
          } catch(e) {
             console.error(`[TEXTRACT] Failed to parse extracted json for doc ${updatedDoc.document_id}:`, e);
          }
@@ -132,7 +143,26 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
   if (regulations.length === 0) {
     console.log('[11] EARLY RETURN: regulations.length === 0');
     report.status = 'PENDING';
+    
+    // Mark docs as FAILED compliance due to no rules
+    for (const doc of documents) {
+      if (doc.status !== 'FAILED') {
+        await pool.query(`UPDATE Document SET status = 'COMPLIANCE_COMPLETED', compliance_status = 'COMPLETED' WHERE document_id = ?`, [doc.document_id]);
+      }
+    }
+    
     return { hasViolations: false, complianceChecks: [], confidence_score: 100, finalStatus: 'PENDING', report };
+  }
+
+  // Mark all docs as READY_FOR_COMPLIANCE and COMPLIANCE_RUNNING
+  for (const doc of documents) {
+    if (doc.status !== 'FAILED' && doc.status !== 'COMPLIANCE_RUNNING' && doc.status !== 'COMPLIANCE_COMPLETED') {
+      await pool.query(`UPDATE Document SET status = 'READY_FOR_COMPLIANCE' WHERE document_id = ?`, [doc.document_id]);
+      await pool.query(`INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'NORMALIZED', 'READY_FOR_COMPLIANCE', 'Payload built')`, [doc.document_id]);
+      
+      await pool.query(`UPDATE Document SET status = 'COMPLIANCE_RUNNING', compliance_status = 'RUNNING' WHERE document_id = ?`, [doc.document_id]);
+      await pool.query(`INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'READY_FOR_COMPLIANCE', 'COMPLIANCE_RUNNING', 'Evaluating rules')`, [doc.document_id]);
+    }
   }
 
   console.log('[12] Mapping applicable regulations');
@@ -158,13 +188,14 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
     if (versionRows.length === 0) continue;
     const versionId = versionRows[0].version_id;
 
-    // Fetch structured rules
+    // Fetch structured rules with full hierarchy
     const [rules] = await pool.query(`
-      SELECT r.*, req.description as req_desc, c.raw_text as clause_text 
+      SELECT r.*, req.description as req_desc, c.clause_number, c.raw_text as clause_text, s.section_number, v.version_string 
       FROM RKMS_Rule r
       JOIN RKMS_Requirement req ON r.req_id = req.req_id
       JOIN RKMS_Clause c ON req.clause_id = c.clause_id
       JOIN RKMS_Section s ON c.section_id = s.section_id
+      JOIN RKMS_Regulation_Version v ON s.version_id = v.version_id
       WHERE s.version_id = ? AND r.status = 'ACTIVE'
     `, [versionId]);
 
@@ -175,8 +206,12 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
 
       const fieldValue = canonicalModel[rule.expected_field] || null;
 
-      // Evidence Checking
-      const [evidenceRows] = await pool.query('SELECT document_type_needed FROM RKMS_Rule_Evidence WHERE rule_id = ?', [rule.rule_id]);
+      // Evidence Checking using type_id
+      const [evidenceRows] = await pool.query(`
+        SELECT dt.name as document_type_needed 
+        FROM RKMS_Rule_Evidence re
+        JOIN DOCUMENT_TYPE dt ON re.type_id = dt.type_id
+        WHERE re.rule_id = ?`, [rule.rule_id]);
       const requiresEvidence = evidenceRows.length > 0;
       const hasDocument = requiresEvidence ? documents.some(d => evidenceRows.some((e: any) => e.document_type_needed === d.document_type)) : true;
 
@@ -249,6 +284,10 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
         report.violations.push({
           ruleId: rule.rule_id,
           regulationName: reg.name,
+          regulationVersionId: versionId,
+          regulationVersion: rule.version_string,
+          section: rule.section_number,
+          clause: rule.clause_number,
           severity: rule.severity,
           description: rule.rule_name,
           legalReference: rule.clause_text, // Points to original regulation text
@@ -282,6 +321,14 @@ export async function evaluateCompliance(pool: any, productId: number, regionId:
     legalReference: v.legalReference,
     engineering_fix: v.recommendedFix
   }));
+
+  // Mark all docs as COMPLIANCE_COMPLETED
+  for (const doc of documents) {
+    if (doc.status !== 'FAILED') {
+      await pool.query(`UPDATE Document SET status = 'COMPLIANCE_COMPLETED', compliance_status = 'COMPLETED' WHERE document_id = ?`, [doc.document_id]);
+      await pool.query(`INSERT INTO DOCUMENT_STATUS_HISTORY (document_id, old_status, new_status, reason) VALUES (?, 'COMPLIANCE_RUNNING', 'COMPLIANCE_COMPLETED', 'Compliance rule engine finished')`, [doc.document_id]);
+    }
+  }
 
   console.log(`[EVALUATE] Returning response. Status: ${report.status}, Violations: ${report.violationsCount}`);
   return { 

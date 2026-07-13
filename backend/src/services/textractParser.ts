@@ -56,21 +56,9 @@ export function parseTextractResponse(json: any): Record<string, string> {
     };
   };
 
-  // Helper to normalize keys to a canonical format
-  const normalizeKey = (rawKey: string): string => {
-    const lowerKey = rawKey.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
-
-    if (/licen[sc]e (no|number)|manufacturing licen[sc]e/i.test(lowerKey)) return 'license_number';
-    if (/batch (no|number)|lot (no|number)/i.test(lowerKey)) return 'batch_number';
-    if (/expiry (date)|exp( date)?/i.test(lowerKey)) return 'expiry_date';
-    if (/manufacturing (date)|mfg( date)?/i.test(lowerKey)) return 'manufacturing_date';
-    if (/serial (no|number)/i.test(lowerKey)) return 'serial_number';
-    if (/product (name)|item/i.test(lowerKey)) return 'product_name';
-    if (/manufacturer|company/i.test(lowerKey)) return 'manufacturer';
-    if (/fssai|fssai (no|number|license)/i.test(lowerKey)) return 'fssaiLicenseNumber';
-    
-    // Fallback: just replace spaces with underscores
-    return lowerKey.replace(/\s+/g, '_');
+  // Helper to normalize keys slightly to remove punctuation but keep raw text
+  const cleanKey = (rawKey: string): string => {
+    return rawKey.toLowerCase().replace(/[^a-z0-9\s]/g, '').trim();
   };
 
   // 2. Find KEY_VALUE_SET KEY blocks and extract their VALUEs
@@ -89,8 +77,7 @@ export function parseTextractResponse(json: any): Record<string, string> {
                 
                 // Confidence filtering: Ignore low confidence values
                 if (valueResult.confidence >= 80) {
-                  const normalizedKey = normalizeKey(keyResult.text);
-                  // Don't overwrite existing higher confidence or already parsed fields with empty ones
+                  const normalizedKey = cleanKey(keyResult.text);
                   if (normalizedKey && valueResult.text) {
                     parsedFields[normalizedKey] = valueResult.text;
                   }
@@ -121,33 +108,17 @@ export function parseTextractResponse(json: any): Record<string, string> {
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       
-      // License Number
-      const licenseMatch = line.match(/licen[sc]e\s*(no|number|#)?\s*[:\-]?\s*([a-z0-9\-]+)/i);
-      if (licenseMatch && licenseMatch[2] && !parsedFields['license_number']) parsedFields['license_number'] = licenseMatch[2].trim();
-      
-      // Batch Number
-      const batchMatch = line.match(/(batch|lot)\s*(no|number|#)?\s*[:\-]?\s*([a-z0-9\-]+)/i);
-      if (batchMatch && batchMatch[3] && !parsedFields['batch_number']) parsedFields['batch_number'] = batchMatch[3].trim();
-      
-      // FSSAI
-      const fssaiMatch = line.match(/fssai\s*(licen[sc]e|no|number|#)?\s*[:\-]?\s*([0-9]{14})/i);
-      if (fssaiMatch && fssaiMatch[2] && !parsedFields['fssaiLicenseNumber']) parsedFields['fssaiLicenseNumber'] = fssaiMatch[2].trim();
-
-      // Manufacturer
-      const mfgMatch = line.match(/(manufacturer|manufactured by|company)\s*[:\-]?\s*(.+)/i);
-      if (mfgMatch && mfgMatch[2] && !parsedFields['manufacturer']) parsedFields['manufacturer'] = mfgMatch[2].trim();
-
-      // Expiry Date
-      const expMatch = line.match(/(expiry|exp)\s*(date)?\s*[:\-]?\s*([0-9\/\-]+)/i);
-      if (expMatch && expMatch[3] && !parsedFields['expiry_date']) parsedFields['expiry_date'] = expMatch[3].trim();
-      
-      // Manufacturing Date
-      const mfgDateMatch = line.match(/(mfg|manufacturing)\s*(date)?\s*[:\-]?\s*([0-9\/\-]+)/i);
-      if (mfgDateMatch && mfgDateMatch[3] && !parsedFields['manufacturing_date']) parsedFields['manufacturing_date'] = mfgDateMatch[3].trim();
-      
-      // Serial Number
-      const serialMatch = line.match(/(serial|sn)\s*(no|number|#)?\s*[:\-]?\s*([a-z0-9\-]+)/i);
-      if (serialMatch && serialMatch[3] && !parsedFields['serial_number']) parsedFields['serial_number'] = serialMatch[3].trim();
+      // For LINE blocks, we can try to extract key-value pairs if they have a colon
+      if (line.includes(':')) {
+        const parts = line.split(':');
+        if (parts.length >= 2) {
+          const key = cleanKey(parts[0]);
+          const value = parts.slice(1).join(':').trim();
+          if (key && value && !parsedFields[key]) {
+            parsedFields[key] = value;
+          }
+        }
+      }
     }
   }
 

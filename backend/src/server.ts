@@ -1,10 +1,11 @@
 import express from 'express'
 import cors from 'cors'
 import { initDb, closeDb } from './database/connection'
+import fs from 'fs'
 import apiRoutes from './routes/api'
 import { errorHandler } from './middlewares/errorHandler'
 
-console.log("RESTARTING SERVER TO FIX DB SCHEMA FOREIGN KEY CHECKS!");
+console.log("RESTARTING SERVER TO FIX DB SCHEMA FOREIGN KEY CHECKS!!");
 console.log('[Server] Booting up...');
 
 const app = express()
@@ -35,11 +36,19 @@ app.use(errorHandler);
 
 // Initialize database then start server
 async function start() {
-  await initDb()
-  console.log('[Server] Database initialized.')
+  try {
+    await initDb()
+    const pool = require('./database/connection').getDb();
+    const [sales] = await pool.query('SELECT COUNT(*) as c FROM Sale');
+    const [products] = await pool.query('SELECT COUNT(*) as c FROM Product');
+    console.log(`[Server] Database initialized. Found ${sales[0].c} Sales and ${products[0].c} Products in database!`);
+  } catch (e: any) {
+    fs.appendFileSync('error_log.txt', `\n[${new Date().toISOString()}] initDb FAILED: ${e.stack}\n`);
+    throw e;
+  }
 
-  const server = app.listen(PORT, () => {
-    console.log(`[Server] ComplyAI Backend running on http://localhost:${PORT}`)
+  const server = app.listen(PORT as number, '0.0.0.0', () => {
+    console.log(`[Server] ComplyAI Backend running on http://0.0.0.0:${PORT}`)
   })
 
   // Graceful shutdown

@@ -3,6 +3,7 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { getDb } from '../database/connection';
 import mysql from 'mysql2/promise';
 import { evaluateCompliance } from '../services/complianceService';
+import { CaseWorkflowService } from '../services/caseWorkflowService';
 
 function getComplianceSummaryQuery() {
   return `
@@ -211,12 +212,26 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
     );
     const reportId = reportResult.insertId;
 
-    // Save Violations
+    // Save Violations and spawn Cases
     for (const v of report.violations) {
       await connection.query(
         'INSERT INTO Violation (report_id, rule_id, reason, missing_evidence) VALUES (?, ?, ?, ?)',
         [reportId, v.ruleId, v.description, v.missingEvidence || null]
       );
+      
+      try {
+        await CaseWorkflowService.createCase(
+          productId,
+          reportId,
+          v.regulationVersionId,
+          v.ruleId,
+          `Violation: ${v.description}`,
+          `Failed rule ${v.ruleId} in ${v.regulationName} (${v.regulationVersion}). Clause: ${v.clause}. Missing Evidence: ${v.missingEvidence || 'None'}`,
+          v.severity
+        );
+      } catch (err) {
+        console.error(`[PRODUCT_CONTROLLER] Failed to spawn compliance case for rule ${v.ruleId}:`, err);
+      }
     }
 
     // Save Analysis History
@@ -296,12 +311,26 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
     );
     const reportId = reportResult.insertId;
 
-    // Save Violations
+    // Save Violations and spawn Cases
     for (const v of report.violations) {
       await connection.query(
         'INSERT INTO Violation (report_id, rule_id, reason, missing_evidence) VALUES (?, ?, ?, ?)',
         [reportId, v.ruleId, v.description, v.missingEvidence || null]
       );
+      
+      try {
+        await CaseWorkflowService.createCase(
+          parseInt(id),
+          reportId,
+          v.regulationVersionId,
+          v.ruleId,
+          `Violation: ${v.description}`,
+          `Failed rule ${v.ruleId} in ${v.regulationName} (${v.regulationVersion}). Clause: ${v.clause}. Missing Evidence: ${v.missingEvidence || 'None'}`,
+          v.severity
+        );
+      } catch (err) {
+        console.error(`[PRODUCT_CONTROLLER] Failed to spawn compliance case for rule ${v.ruleId}:`, err);
+      }
     }
 
     // Save Analysis History

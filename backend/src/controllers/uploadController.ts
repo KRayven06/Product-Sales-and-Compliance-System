@@ -5,6 +5,8 @@ import { v4 as uuidv4 } from 'uuid';
 import multer from 'multer';
 import { getDb } from '../database/connection';
 import mysql from 'mysql2/promise';
+import crypto from 'crypto';
+import fs from 'fs';
 
 // AWS S3 Configuration (No Textract)
 const s3Client = new S3Client({ region: process.env.AWS_REGION || 'us-east-1' });
@@ -30,21 +32,34 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
   const mimeType = file.mimetype;
   const fileSize = file.size;
 
-  const fileExtension = originalFilename.split('.').pop();
-  const s3Key = `compliance-docs/${uuidv4()}.${fileExtension}`;
+  const fileExtension = originalFilename.split('.').pop() || '';
+  const storedFilename = `${uuidv4()}.${fileExtension}`;
+  const s3Key = `compliance-docs/${storedFilename}`;
   const s3Url = `https://${bucketName}.s3.amazonaws.com/${s3Key}`;
+  
+  // SHA256 Hashing
+  const sha256_hash = crypto.createHash('sha256').update(file.buffer).digest('hex');
 
   const pool = getDb();
+  let documentId: number;
   
-  // 1. Create DB row first with UPLOADING status
-  const [result] = await pool.query<mysql.ResultSetHeader>(
-    `INSERT INTO Document 
-      (product_id, document_type, original_filename, mime_type, file_size, s3_bucket, s3_key, s3_url, status) 
-     VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 'UPLOADING')`,
-    [docType, originalFilename, mimeType, fileSize, bucketName, s3Key, s3Url]
-  );
-  
-  const documentId = result.insertId;
+  try {
+    // 1. Create DB row first with UPLOADING status
+    const [result] = await pool.query<mysql.ResultSetHeader>(
+      `INSERT INTO Document 
+        (product_id, document_type, original_filename, stored_filename, mime_type, file_extension, file_size, sha256_hash, s3_bucket, s3_key, s3_url, status) 
+       VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'UPLOADING')`,
+      [docType, originalFilename, storedFilename, mimeType, fileExtension, fileSize, sha256_hash, bucketName, s3Key, s3Url]
+    );
+    
+    documentId = result.insertId;
+  } catch (dbError: any) {
+    console.error('[Upload] Database Insert Failed:', dbError.message);
+    console.error('[Upload] Stack Trace:', dbError.stack);
+    try { fs.appendFileSync('error_log.txt', `\n[UPLOAD DB ERROR] ${dbError.stack}\n`); } catch(e){}
+    res.status(400).json({ success: false, error: 'Database error while registering document.', details: dbError.message });
+    return;
+  }
 
   // 2. Upload to S3
   try {
@@ -61,16 +76,14 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
     res.json({
       success: true,
       documentId,
-      fileName: originalFilename,
-      s3Url,
-      uploadedAt: new Date().toISOString(),
-      status: 'UPLOADED',
-      message: 'Document uploaded successfully. Analysis has not started.'
+      status: 'UPLOADED'
     });
-  } catch (error) {
+  } catch (error: any) {
+    try { fs.appendFileSync('error_log.txt', `\n[UPLOAD S3/UPDATE ERROR] ${error.stack || error}\n`); } catch(e){}
     // 4. Mark as FAILED if crash
     await pool.query(`UPDATE Document SET status = 'FAILED' WHERE document_id = ?`, [documentId]);
-    console.error('[Upload] S3 Upload Failed:', error);
-    res.status(500).json({ success: false, error: 'Document upload failed. Storage error.' });
+    
+    console.error('[Upload] Stack Trace:', error.stack || error);
+    res.status(400).json({ success: false, error: 'Document upload failed. Storage error.', details: error.message });
   }
 });

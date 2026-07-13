@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import fs from 'fs';
 
 export const errorHandler = (
   err: any,
@@ -7,6 +8,9 @@ export const errorHandler = (
   next: NextFunction
 ) => {
   console.error('[Error]', err.stack || err);
+  try {
+    fs.appendFileSync('error_log.txt', `\n[${new Date().toISOString()}] ${err.stack || err}\n`);
+  } catch(e) {}
   
   const statusCode = res.statusCode !== 200 ? res.statusCode : 500;
   

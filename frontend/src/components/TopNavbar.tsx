@@ -1,13 +1,53 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { Shield, Bell, Search, Command, Package, ShoppingCart, ShieldAlert, X } from "lucide-react"
-import { ThemeToggle } from "@/components/ThemeToggle"
 import { NotificationDropdown } from "@/components/NotificationDropdown"
 import { SearchInput } from '@/components/ui/search-input'
 import { useRouter } from 'next/navigation'
 
-export function TopNavbar({ user, logout, alertCount }: { user: any, logout: () => void, alertCount: number }) {
+export function TopNavbar({ user, logout }: { user: any, logout: () => void }) {
   const [notifOpen, setNotifOpen] = useState(false)
-  
+  const [alerts, setAlerts] = useState<any[]>([])
+  const [readAlerts, setReadAlerts] = useState<Set<string>>(new Set())
+  const [loadingAlerts, setLoadingAlerts] = useState(true)
+
+  useEffect(() => {
+    const read = localStorage.getItem('readAlerts')
+    if (read) setReadAlerts(new Set(JSON.parse(read)))
+
+    setLoadingAlerts(true)
+    fetch('/api/compliance')
+      .then(r => r.json())
+      .then(d => {
+        if (d.success) {
+          const violations = d.data.filter((c: any) => c.status === 'NON_COMPLIANT').slice(0, 8)
+          setAlerts(violations)
+        }
+      })
+      .catch(console.error)
+      .finally(() => setLoadingAlerts(false))
+  }, [])
+
+  const markAsRead = (productId: string) => {
+    setReadAlerts(prev => {
+      const next = new Set(prev)
+      next.add(productId.toString())
+      localStorage.setItem('readAlerts', JSON.stringify(Array.from(next)))
+      return next
+    })
+  }
+
+  const markAllAsRead = () => {
+    const allIds = alerts.map(a => a.product_id.toString())
+    setReadAlerts(prev => {
+      const next = new Set([...prev, ...allIds])
+      localStorage.setItem('readAlerts', JSON.stringify(Array.from(next)))
+      return next
+    })
+  }
+
+  const unreadAlerts = alerts.filter(a => !readAlerts.has(a.product_id.toString()))
+  const alertCount = unreadAlerts.length
+
   // Global Search State
   const [searchQuery, setSearchQuery] = useState('')
   const [isSearchFocused, setIsSearchFocused] = useState(false)
@@ -98,52 +138,44 @@ export function TopNavbar({ user, logout, alertCount }: { user: any, logout: () 
       
       {/* Center Area: Global Search */}
       <div className="flex-1 flex justify-center max-w-2xl mx-auto px-4 relative" ref={searchRef}>
-        <div className="relative w-full max-w-md group">
+        <div className="w-full max-w-lg relative group">
+          <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-muted-foreground group-focus-within:text-primary transition-colors">
+            <Search className="w-4 h-4" />
+          </div>
           <SearchInput
-            placeholder="Search products, sales, compliance..." 
+            placeholder="Search products, compliance rules, sales"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={handleSearchFocus}
-            className={searchQuery ? 'pr-10' : ''}
+            className="w-full pl-10 pr-4 py-2 bg-muted/30 border-transparent hover:bg-muted/50 focus:bg-background focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all rounded-full text-sm"
           />
-          {searchQuery && (
-            <button 
-              onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground p-1 rounded-full hover:bg-muted transition-colors z-10"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          )}
           
           {/* Search Dropdown */}
-          {isSearchFocused && searchQuery.trim() && (
-            <div className="absolute top-full left-0 right-0 mt-2 bg-popover border border-border rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200 z-50 max-h-[70vh] overflow-y-auto">
-              {!hasResults && allData ? (
-                <div className="p-8 text-center text-muted-foreground">
-                  <Search className="w-8 h-8 mx-auto mb-3 opacity-20" />
-                  <p className="text-sm font-medium">No results found for "{searchQuery}"</p>
-                </div>
-              ) : !allData ? (
-                <div className="p-8 text-center text-muted-foreground">
-                  <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-                  <p className="text-sm font-medium">Searching...</p>
+          {isSearchFocused && (searchQuery.trim() !== '') && (
+            <div className="absolute top-full mt-2 w-full bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+              {allData === null ? (
+                <div className="p-4 text-center text-sm text-muted-foreground">Loading...</div>
+              ) : !hasResults ? (
+                <div className="p-8 text-center">
+                  <p className="text-sm font-medium text-foreground">No results found for "{searchQuery}"</p>
+                  <p className="text-xs text-muted-foreground mt-1">Try a different search term</p>
                 </div>
               ) : (
-                <div className="py-2">
+                <div className="max-h-[70vh] overflow-y-auto py-2">
                   {searchResults.products.length > 0 && (
                     <div className="mb-2">
                       <div className="px-4 py-1.5 text-[10px] font-bold text-muted-foreground uppercase tracking-widest bg-muted/30">Products</div>
                       {searchResults.products.map(p => (
                         <button 
-                          key={p.id} 
-                          onClick={() => navigateTo(`/products?search=${encodeURIComponent(p.name)}`)}
+                          key={p.product_id} 
+                          onClick={() => navigateTo(`/products/${p.product_id}`)}
                           className="w-full text-left px-4 py-2.5 hover:bg-muted/60 transition-colors flex items-center gap-3 group/item"
                         >
-                          <div className="w-8 h-8 rounded bg-blue-500/10 flex items-center justify-center shrink-0 text-blue-500 group-hover/item:bg-blue-500 group-hover/item:text-white transition-colors">
+                          <div className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center shrink-0 group-hover/item:bg-primary group-hover/item:text-white transition-colors">
                             <Package className="w-4 h-4" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">{p.name}</p>
+                            <p className="text-sm font-semibold text-foreground truncate">{p.name || p.product_name}</p>
                             <p className="text-xs text-muted-foreground truncate">{p.category} • {p.sku}</p>
                           </div>
                         </button>
@@ -160,12 +192,12 @@ export function TopNavbar({ user, logout, alertCount }: { user: any, logout: () 
                           onClick={() => navigateTo(`/sales`)}
                           className="w-full text-left px-4 py-2.5 hover:bg-muted/60 transition-colors flex items-center gap-3 group/item"
                         >
-                          <div className="w-8 h-8 rounded bg-emerald-500/10 flex items-center justify-center shrink-0 text-emerald-500 group-hover/item:bg-emerald-500 group-hover/item:text-white transition-colors">
+                          <div className="w-8 h-8 rounded bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0 group-hover/item:bg-emerald-500 group-hover/item:text-white transition-colors">
                             <ShoppingCart className="w-4 h-4" />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">Sale #{s.sale_id} <span className="text-emerald-500 ml-1">${s.total_amount}</span></p>
-                            <p className="text-xs text-muted-foreground truncate">{s.products_sold} • {s.sale_region || 'Global'}</p>
+                            <p className="text-sm font-semibold text-foreground truncate">Sale #{s.sale_id}</p>
+                            <p className="text-xs text-muted-foreground truncate">{s.products_sold} • {s.sale_region}</p>
                           </div>
                         </button>
                       ))}
@@ -211,13 +243,14 @@ export function TopNavbar({ user, logout, alertCount }: { user: any, logout: () 
               <span className="absolute top-2 right-2 w-2.5 h-2.5 bg-destructive rounded-full border-2 border-surface animate-pulse"></span>
             )}
           </button>
-          <NotificationDropdown isOpen={notifOpen} onClose={() => setNotifOpen(false)} />
-        </div>
-
-        <div className="w-px h-6 bg-border mx-1"></div>
-
-        <div className="flex items-center justify-center w-10 h-10 rounded-full hover:bg-muted transition-colors">
-          <ThemeToggle />
+          <NotificationDropdown 
+            isOpen={notifOpen} 
+            onClose={() => setNotifOpen(false)} 
+            alerts={unreadAlerts}
+            loading={loadingAlerts}
+            onMarkAsRead={markAsRead}
+            onMarkAllAsRead={markAllAsRead}
+          />
         </div>
       </div>
     </header>

@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
-import { jwt } from '../utils/jwtMock';
+import jwt from 'jsonwebtoken';
+
+const JWT_SECRET = process.env.JWT_SECRET || 'fallback_secret_do_not_use_in_prod';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -22,7 +24,7 @@ export const protect = (req: AuthRequest, res: Response, next: NextFunction) => 
   }
 
   try {
-    const decoded = jwt.verify(token);
+    const decoded = jwt.verify(token, JWT_SECRET) as any;
     req.user = decoded;
     next();
   } catch (error) {

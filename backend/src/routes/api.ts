@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { login } from '../controllers/authController';
+import { login, register } from '../controllers/authController';
 import { getProducts, getProductById, createProduct, updateProduct } from '../controllers/productController';
 import { getSales, createSale } from '../controllers/saleController';
 import { getComplianceRecords, getComplianceCoverage, getExplanation, getComplianceReport } from '../controllers/complianceController';
@@ -29,8 +29,9 @@ router.use('/risk', riskRoutes);
 // Reference Data Routes
 router.use('/reference', referenceRoutes);
 
-// Public Auth route
+// Public Auth routes
 router.post('/login', login);
+router.post('/register', register);
 
 // Protected routes (require valid JWT token)
 // For backward compatibility and easy testing without rewriting all frontend auth right away, 

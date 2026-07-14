@@ -10,8 +10,6 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   const { user, isAuthenticated, logout, isAdmin } = useAuth()
   const pathname = usePathname()
   const router = useRouter()
-  const [alertCount, setAlertCount] = useState(0)
-
   const isLoginPage = pathname === '/login'
 
   useEffect(() => {
@@ -19,19 +17,6 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
       router.push('/login')
     }
   }, [isAuthenticated, isLoginPage, router])
-
-  useEffect(() => {
-    if (!isAuthenticated) return
-    fetch('/api/compliance')
-      .then(r => r.json())
-      .then(d => {
-        if (d.success) {
-          const count = d.data.filter((c: any) => c.status === 'NON_COMPLIANT').length
-          setAlertCount(count)
-        }
-      })
-      .catch(console.error)
-  }, [isAuthenticated])
 
   if (isLoginPage) return <>{children}</>
   if (!isAuthenticated) return null
@@ -41,7 +26,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
       <Sidebar pathname={pathname} isAdmin={isAdmin} />
       
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <TopNavbar user={user} logout={logout} alertCount={alertCount} />
+        <TopNavbar user={user} logout={logout} />
         
         <main className="flex-1 overflow-auto bg-background p-4 md:p-8">
           {children}

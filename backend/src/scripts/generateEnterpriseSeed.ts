@@ -66,9 +66,14 @@ export async function generateEnterpriseSeed() {
 
   // Generate Users
   console.log('Generating Users...');
-  await pool.query("INSERT INTO Users (user_id, username, email, password_hash, role) VALUES (1, 'admin', 'admin@aegiscompliance.com', 'hash', 'Admin')");
+  const bcrypt = require('bcryptjs');
+  const salt = await bcrypt.genSalt(10);
+  const adminHash = await bcrypt.hash('admin123', salt);
+  const userHash = await bcrypt.hash('user123', salt);
+
+  await pool.query("INSERT INTO Users (user_id, username, email, password_hash, role) VALUES (1, 'admin', 'admin@aegiscompliance.com', ?, 'Admin')", [adminHash]);
   for (let i = 2; i <= 15; i++) {
-    await pool.query("INSERT INTO Users (user_id, username, email, password_hash, role) VALUES (?, ?, ?, 'hash', 'User')", [i, `user${i}`, `user${i}@example.com`]);
+    await pool.query("INSERT INTO Users (user_id, username, email, password_hash, role) VALUES (?, ?, ?, ?, 'User')", [i, `user${i}`, `user${i}@example.com`, userHash]);
   }
 
   // Generate Products

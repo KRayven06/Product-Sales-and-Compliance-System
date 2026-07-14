@@ -54,7 +54,7 @@ export default function Dashboard() {
     const regMap: Record<string, { name: string, count: number, severity: string }> = {}
     compliance.forEach(c => {
       if (c.evaluatedRules && c.evaluatedRules.length > 0) {
-        c.evaluatedRules.filter((r: any) => r.status === 'NON_COMPLIANT' || r.status === 'FAILED').forEach((r: any) => {
+        c.evaluatedRules.filter((r: any) => r.status === 'FAIL').forEach((r: any) => {
           const reg = r.regulationName || 'Unknown'
           if (!regMap[reg]) regMap[reg] = { name: reg, count: 0, severity: r.severity || 'MEDIUM' }
           regMap[reg].count++
@@ -113,6 +113,13 @@ export default function Dashboard() {
 
     return { topViolators: violationsByProduct, recentSales: sales.slice(0, 5), topRegulations, maxRegCount, recentActivity, systemStats }
   }, [products, sales, summary, graphData, compliance])
+
+  useEffect(() => {
+    if (graphData && graphData.salesTrend && graphData.salesTrend.length > 0) {
+      const latest = new Date(graphData.salesTrend[graphData.salesTrend.length - 1].date);
+      setRevenueMonth(new Date(latest.getFullYear(), latest.getMonth(), 1));
+    }
+  }, [graphData])
 
   const filteredRevenueData = useMemo(() => {
     if (!graphData || !graphData.salesTrend) return [];

@@ -211,8 +211,8 @@ export default function ProductsPage() {
         <Card className="bg-surface shadow-sm border-border overflow-hidden flex flex-col">
           <div className="p-4 border-b border-border/50 bg-background/50 flex flex-col md:flex-row gap-4 items-center justify-between">
             <SearchInput 
-              wrapperClassName="w-full md:w-72 shrink-0"
-              placeholder="Search products by name, SKU, or category..." 
+              wrapperClassName="w-full md:w-96 shrink-0"
+              placeholder="Search by name, SKU, or category..." 
               value={searchTerm} 
               onChange={e => setSearchTerm(e.target.value)} 
             />
@@ -327,10 +327,6 @@ export default function ProductsPage() {
                                   <h3 className="font-semibold text-lg text-foreground">Product Details</h3>
                                   <p className="text-sm text-muted-foreground mt-1">Detailed compliance breakdown for {p.product_name}</p>
                                 </div>
-                                <button onClick={() => window.print()} className="print-hide text-xs bg-surface border border-input text-foreground font-medium px-4 py-2 rounded-md flex items-center gap-2 hover:bg-muted transition-colors shadow-sm">
-                                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" /></svg>
-                                  Save as PDF
-                                </button>
                               </div>
                               
                               {isViolation ? (

@@ -120,3 +120,7 @@
     at evaluateCompliance (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceService.ts:672:28)
     at processTicksAndRejections (node:internal/process/task_queues:103:5)
     at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:143:69
+
+[2026-07-14T20:09:21.145Z] Error: Invalid email or password
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\authController.ts:26:11
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)

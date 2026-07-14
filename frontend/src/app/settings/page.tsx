@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Settings, User, Sun, Moon, Shield, Database, Server, Clock, Monitor, Palette } from "lucide-react"
+import { Settings, User, Sun, Moon, Shield, Database, Server, Clock, Monitor, Palette, Bell, Lock } from "lucide-react"
 import { useAuth, useTheme } from '@/app/providers'
 import { Button } from "@/components/ui/button"
 
@@ -84,62 +84,46 @@ export default function SettingsPage() {
         </CardContent>
       </Card>
 
-      {/* SYSTEM INFO */}
+      {/* SECURITY */}
       <Card className="bg-card shadow-sm border-border overflow-hidden">
-        <CardHeader className="bg-muted/10 border-b py-4">
-          <CardTitle className="text-sm flex items-center gap-2"><Monitor className="w-4 h-4 text-primary" /> System Information</CardTitle>
+        <CardHeader className="bg-muted/10 border-b py-4 flex flex-row items-center justify-between">
+          <CardTitle className="text-sm flex items-center gap-2"><Lock className="w-4 h-4 text-primary" /> Security & Access</CardTitle>
+          {user?.isGuest && (
+            <span className="text-[10px] font-bold text-amber-500 uppercase tracking-widest bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+              Disabled for Guests
+            </span>
+          )}
         </CardHeader>
         <CardContent className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 p-3 bg-muted/10 rounded-lg">
-                <Server className="w-5 h-5 text-muted-foreground shrink-0" />
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Backend</p>
-                  <p className="text-sm font-bold text-foreground">Node.js / Express — Port 4000</p>
-                </div>
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className={`text-sm font-bold ${user?.isGuest ? 'text-muted-foreground' : 'text-foreground'}`}>Change Password</p>
+                <p className="text-xs text-muted-foreground mt-1">Update your password to keep your account secure.</p>
               </div>
-              <div className="flex items-center gap-3 p-3 bg-muted/10 rounded-lg">
-                <Database className="w-5 h-5 text-muted-foreground shrink-0" />
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Database</p>
-                  <p className="text-sm font-bold text-foreground">MySQL 8.0</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 p-3 bg-muted/10 rounded-lg">
-                <Monitor className="w-5 h-5 text-muted-foreground shrink-0" />
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Frontend</p>
-                  <p className="text-sm font-bold text-foreground">Next.js 15 / React 19 — Port 3000</p>
-                </div>
-              </div>
+              <Button 
+                variant="outline" 
+                className="text-xs font-medium"
+                disabled={user?.isGuest}
+                title={user?.isGuest ? "Not available in guest mode" : undefined}
+              >
+                Update Password
+              </Button>
             </div>
-            <div className="space-y-4">
-              <div className="flex items-center gap-3 p-3 bg-muted/10 rounded-lg">
-                <Shield className="w-5 h-5 text-muted-foreground shrink-0" />
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Compliance Engine</p>
-                  <p className="text-sm font-bold text-foreground">3-Stage (Analyst / Critic / Judge)</p>
-                </div>
+            <div className="h-px bg-border w-full"></div>
+            <div className="flex items-center justify-between">
+              <div>
+                <p className={`text-sm font-bold ${user?.isGuest ? 'text-muted-foreground' : 'text-foreground'}`}>Delete Account</p>
+                <p className="text-xs text-muted-foreground mt-1">Permanently remove your account and all associated data.</p>
               </div>
-              {systemInfo && (
-                <>
-                  <div className="flex items-center gap-3 p-3 bg-muted/10 rounded-lg">
-                    <Clock className="w-5 h-5 text-muted-foreground shrink-0" />
-                    <div>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Registered Products</p>
-                      <p className="text-sm font-bold text-foreground">{systemInfo.totalProducts} products · {systemInfo.totalSales} sales</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-3 bg-emerald-500/5 border border-emerald-500/15 rounded-lg">
-                    <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                    <div>
-                      <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">System Status</p>
-                      <p className="text-sm font-bold text-emerald-600">All Services Operational</p>
-                    </div>
-                  </div>
-                </>
-              )}
+              <Button 
+                variant="destructive" 
+                className="text-xs font-medium"
+                disabled={user?.isGuest}
+                title={user?.isGuest ? "Not available in guest mode" : undefined}
+              >
+                Delete Account
+              </Button>
             </div>
           </div>
         </CardContent>

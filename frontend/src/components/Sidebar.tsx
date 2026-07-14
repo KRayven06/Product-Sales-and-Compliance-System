@@ -4,10 +4,13 @@ import Link from 'next/link'
 
 import React, { useState, useRef, useEffect } from 'react'
 import { LayoutDashboard, Package, ShoppingCart, Activity, ShieldAlert, Settings, LogOut, User, Monitor, HelpCircle, PanelLeft, Shield } from "lucide-react"
+import { useAuth } from "../app/providers"
 
 export function Sidebar({ pathname, isAdmin }: { pathname: string, isAdmin: boolean }) {
+  const { user, logout } = useAuth()
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Close dropdown when clicking outside
@@ -98,8 +101,8 @@ export function Sidebar({ pathname, isAdmin }: { pathname: string, isAdmin: bool
         {menuOpen && (
           <div className="absolute bottom-full left-4 right-4 mb-3 bg-popover border border-border rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200 z-50 min-w-[200px]">
             <div className="px-4 py-3 border-b border-border bg-muted/20">
-              <p className="text-sm font-semibold text-foreground truncate">Admin User</p>
-              <p className="text-xs text-muted-foreground truncate mt-0.5">admin@aegiscompliance.com</p>
+              <p className="text-sm font-semibold text-foreground truncate">{user?.username || 'Guest User'}</p>
+              <p className="text-xs text-muted-foreground truncate mt-0.5">{user?.email || 'Guest Session'}</p>
             </div>
             <div className="p-1.5">
               <Link href="/profile" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
@@ -108,15 +111,12 @@ export function Sidebar({ pathname, isAdmin }: { pathname: string, isAdmin: bool
               <Link href="/settings" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
                 <Settings className="w-4 h-4" /> Settings
               </Link>
-              <div className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
-                <Monitor className="w-4 h-4" /> Appearance
-              </div>
-              <Link href="/help" onClick={() => setMenuOpen(false)} className="flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors">
+              <Link href="/help" onClick={() => setMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors text-left">
                 <HelpCircle className="w-4 h-4" /> Help
               </Link>
             </div>
             <div className="p-1.5 border-t border-border">
-              <button onClick={() => setMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-destructive/10 text-destructive transition-colors text-left">
+              <button onClick={() => { setMenuOpen(false); logout(); }} className="w-full flex items-center gap-2.5 px-3 py-2 text-sm font-medium rounded-md hover:bg-destructive/10 text-destructive transition-colors text-left">
                 <LogOut className="w-4 h-4" /> Log out
               </button>
             </div>
@@ -134,8 +134,8 @@ export function Sidebar({ pathname, isAdmin }: { pathname: string, isAdmin: bool
               <img src={`https://api.dicebear.com/7.x/notionists/svg?seed=Admin&backgroundColor=transparent`} alt="avatar" className="w-full h-full object-cover opacity-80" />
             </div>
             <div className={`text-left flex-1 min-w-0 transition-all duration-200 overflow-hidden ${isCollapsed ? 'w-0 opacity-0' : 'w-auto opacity-100'}`}>
-              <p className="text-sm font-semibold text-foreground truncate whitespace-nowrap">Admin User</p>
-              <p className="text-xs font-medium text-muted-foreground truncate whitespace-nowrap">Administrator</p>
+              <p className="text-sm font-semibold text-foreground truncate whitespace-nowrap">{user?.username || 'Guest User'}</p>
+              <p className="text-xs font-medium text-muted-foreground truncate whitespace-nowrap">{user?.role || 'Guest'}</p>
             </div>
           </div>
         </button>

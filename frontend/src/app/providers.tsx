@@ -49,8 +49,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
       document.documentElement.classList.add('dark')
     }
 
-    // Auth initialization
-    const savedUser = localStorage.getItem('user')
+    // Auth initialization - use sessionStorage so login is required per session
+    const savedUser = sessionStorage.getItem('user')
     if (savedUser) {
       setUser(JSON.parse(savedUser))
     }
@@ -66,12 +66,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   const login = (userData: any) => {
     setUser(userData)
-    localStorage.setItem('user', JSON.stringify(userData))
+    sessionStorage.setItem('user', JSON.stringify(userData))
   }
 
   const logout = () => {
     setUser(null)
-    localStorage.removeItem('user')
+    sessionStorage.removeItem('user')
     window.location.href = '/login'
   }
 

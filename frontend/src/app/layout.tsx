@@ -11,6 +11,9 @@ const inter = Inter({ subsets: ["latin"] })
 export const metadata: Metadata = {
   title: "Aegis Compliance",
   description: "Database-driven legal compliance system",
+  icons: {
+    icon: "/icon.svg",
+  }
 }
 
 import { ClientLayout } from "@/components/ClientLayout"

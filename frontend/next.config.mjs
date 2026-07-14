@@ -3,6 +3,10 @@ const nextConfig = {
   async rewrites() {
     return [
       {
+        source: '/favicon.ico',
+        destination: '/icon.svg',
+      },
+      {
         source: '/api/:path*',
         destination: 'http://127.0.0.1:4000/api/:path*',
       },

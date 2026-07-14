@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Settings, User, Sun, Moon, Shield, Database, Server, Clock, Monitor, Palette, Bell, Lock } from "lucide-react"
 import { useAuth, useTheme } from '@/app/providers'
 import { Button } from "@/components/ui/button"
+import Link from "next/link"
 
 export default function SettingsPage() {
   const { user } = useAuth()
@@ -30,39 +31,29 @@ export default function SettingsPage() {
       </div>
 
       {/* PROFILE */}
-      <Card className="bg-card shadow-sm border-border overflow-hidden">
+      <Card className="bg-surface shadow-sm border-border overflow-hidden">
         <CardHeader className="bg-muted/10 border-b py-4">
           <CardTitle className="text-sm flex items-center gap-2"><User className="w-4 h-4 text-primary" /> Account Profile</CardTitle>
         </CardHeader>
         <CardContent className="p-6">
-          <div className="flex items-center gap-6">
-            <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center border border-primary/20">
-              <User className="w-8 h-8 text-primary" />
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-bold text-foreground">Manage Your Profile</p>
+              <p className="text-xs text-muted-foreground mt-1 max-w-md">
+                Your personal information, recent activity, and profile settings have been moved to a dedicated page. You can edit your details there.
+              </p>
             </div>
-            <div className="flex-1 space-y-3">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Username</p>
-                  <p className="text-sm font-bold text-foreground mt-1">{user?.username || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Email</p>
-                  <p className="text-sm font-bold text-foreground mt-1">{user?.email || 'N/A'}</p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Role</p>
-                  <span className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider bg-primary/10 text-primary border border-primary/20">
-                    <Shield className="w-3 h-3" /> {user?.role || 'Guest'}
-                  </span>
-                </div>
-              </div>
-            </div>
+            <Link href="/profile">
+              <Button variant="outline" className="gap-2 text-sm shadow-sm">
+                <User className="w-4 h-4" /> Go to Profile
+              </Button>
+            </Link>
           </div>
         </CardContent>
       </Card>
 
       {/* APPEARANCE */}
-      <Card className="bg-card shadow-sm border-border overflow-hidden">
+      <Card className="bg-surface shadow-sm border-border overflow-hidden">
         <CardHeader className="bg-muted/10 border-b py-4">
           <CardTitle className="text-sm flex items-center gap-2"><Palette className="w-4 h-4 text-primary" /> Appearance</CardTitle>
         </CardHeader>
@@ -85,7 +76,7 @@ export default function SettingsPage() {
       </Card>
 
       {/* SECURITY */}
-      <Card className="bg-card shadow-sm border-border overflow-hidden">
+      <Card className="bg-surface shadow-sm border-border overflow-hidden">
         <CardHeader className="bg-muted/10 border-b py-4 flex flex-row items-center justify-between">
           <CardTitle className="text-sm flex items-center gap-2"><Lock className="w-4 h-4 text-primary" /> Security & Access</CardTitle>
           {user?.isGuest && (

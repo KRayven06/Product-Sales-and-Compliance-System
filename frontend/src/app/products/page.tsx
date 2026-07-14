@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import { StatusBadge } from "@/components/Badges"
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Card, CardContent } from "@/components/ui/card"
 import { ArrowLeft, Box, Download, Filter, FileText, Search, ShieldCheck, Tag, Zap, Database, Globe, ShoppingCart, Package, Plus, ShieldAlert, Clock, ArrowUpDown, ChevronUp, ChevronDown } from "lucide-react"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -93,8 +94,8 @@ export default function ProductsPage() {
   const [error, setError] = useState<string | null>(null)
   const [products, setProducts] = useState<any[]>([])
   const [regions, setRegions] = useState<any[]>([])
-  const [expandedProduct, setExpandedProduct] = useState<number | null>(null)
   const [complianceRecords, setComplianceRecords] = useState<any[]>([])
+  const router = useRouter()
 
   const [searchTerm, setSearchTerm] = useState('')
   const [filterRegion, setFilterRegion] = useState('ALL')
@@ -170,8 +171,6 @@ export default function ProductsPage() {
 
   return (
     <>
-      <PrintReport product={products.find(p => p.product_id === expandedProduct)} records={complianceRecords} />
-      
       <div className="container mx-auto max-w-7xl space-y-6 print:hidden">
         {/* HEADER */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-border pb-6">
@@ -290,17 +289,15 @@ export default function ProductsPage() {
                       <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-16"></div></td>
                       <td className="px-6 py-4"><div className="h-4 bg-muted rounded w-12"></div></td>
                       <td className="px-6 py-4"><div className="h-3 bg-muted rounded w-8"></div></td>
-                      <td className="px-6 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
                     </tr>
                   ))
                 ) : filtered.map(p => {
                   const status = getDerivedStatus(p.compliance_status)
                   const isViolation = status === 'NON_COMPLIANT'
-                  const isExpanded = expandedProduct === p.product_id
                   
                   return (
                     <React.Fragment key={p.product_id}>
-                      <tr onClick={() => setExpandedProduct(isExpanded ? null : p.product_id)} className={`cursor-pointer transition-colors group ${isViolation ? 'bg-destructive/[0.02] hover:bg-destructive/[0.05]' : 'hover:bg-muted/30'}`}>
+                      <tr onClick={() => router.push(`/products/${p.product_id}`)} className={`cursor-pointer transition-colors group ${isViolation ? 'bg-destructive/[0.02] hover:bg-destructive/[0.05]' : 'hover:bg-muted/30'}`}>
                         <td className="px-6 py-4">
                           <div className="text-xs text-muted-foreground font-medium">#{p.display_id || p.product_id}</div>
                         </td>
@@ -308,7 +305,7 @@ export default function ProductsPage() {
                           <div className="text-sm font-medium text-foreground">{new Date(p.created_at).toLocaleDateString()}</div>
                         </td>
                         <td className="px-6 py-4">
-                          <Link href={`/products/${p.product_id}`} onClick={e => e.stopPropagation()} className="font-medium text-foreground hover:text-primary transition-colors">{p.product_name}</Link>
+                          <span className="font-medium text-foreground group-hover:text-primary transition-colors">{p.product_name}</span>
                         </td>
                         <td className="px-6 py-4 text-muted-foreground text-sm">{p.category || p.description}</td>
                         <td className="px-6 py-4">
@@ -318,56 +315,6 @@ export default function ProductsPage() {
                         <td className="px-6 py-4 text-muted-foreground text-sm">{p.times_sold || 0}×</td>
                         <td className="px-6 py-4"><StatusBadge status={p.compliance_status} /></td>
                       </tr>
-                      {isExpanded && (
-                        <tr className="bg-muted/10 border-b border-border">
-                          <td colSpan={8} className="px-6 py-6 border-l-2 border-primary">
-                            <div className="bg-background rounded-md border border-border p-6 shadow-sm max-w-4xl mx-auto">
-                              <div className="mb-6 flex items-center justify-between">
-                                <div>
-                                  <h3 className="font-semibold text-lg text-foreground">Product Details</h3>
-                                  <p className="text-sm text-muted-foreground mt-1">Detailed compliance breakdown for {p.product_name}</p>
-                                </div>
-                              </div>
-                              
-                              {isViolation ? (
-                                <div>
-                                  <h4 className="font-semibold text-sm text-destructive mb-3 flex items-center gap-2">
-                                    <ShieldAlert className="w-4 h-4" /> Active Violations
-                                  </h4>
-                                  <div className="space-y-3">
-                                    {complianceRecords.filter(c => c.product_id === p.product_id && c.status === 'NON_COMPLIANT').map((c, idx) => (
-                                      <div key={idx} className="bg-destructive/5 border border-destructive/20 rounded-md p-4 min-w-0">
-                                        <div className="font-medium text-destructive text-sm break-words">{c.regulation_name}</div>
-                                        <div className="text-sm mt-2 text-foreground space-y-3">
-                                          <div className="p-3 bg-background border border-border rounded-md shadow-sm text-muted-foreground text-sm break-words leading-relaxed">
-                                            {c.judge_verdict || c.description}
-                                          </div>
-                                          <div className="min-w-0">
-                                            <span className="font-medium text-muted-foreground text-xs block mb-1.5 uppercase tracking-wider">Condition</span>
-                                            <div className="bg-[#F8FAFC] dark:bg-[#111113] p-3 rounded-md border border-border overflow-x-auto">
-                                              <code className="text-[#EF4444] font-mono text-[11px] whitespace-pre-wrap break-all min-w-0 inline-block">{c.rule_violated}</code>
-                                            </div>
-                                          </div>
-                                          {c.engineering_fix && (
-                                            <div className="p-3 bg-success/5 border border-success/20 rounded-md shadow-sm">
-                                              <span className="font-semibold text-success text-xs block mb-1.5 uppercase tracking-wider">Engineering Recommendation</span>
-                                              <span className="text-foreground text-sm break-words leading-relaxed block">{c.engineering_fix}</span>
-                                            </div>
-                                          )}
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              ) : (
-                                <div className="flex items-center gap-2 text-success font-medium text-sm bg-success/5 border border-success/20 p-4 rounded-md">
-                                  <ShieldCheck className="w-5 h-5" /> This product meets all evaluated compliance regulations. No further action required.
-                                </div>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      )}
                     </React.Fragment>
                   )
                 })}

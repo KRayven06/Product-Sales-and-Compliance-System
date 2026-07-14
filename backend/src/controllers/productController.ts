@@ -251,7 +251,18 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
 
     res.json({ 
       success: true, 
-      data: { productId, status: finalStatus, message: `Product created successfully. Overall Status: ${finalStatus}`, compliance_checks: complianceChecks } 
+      data: { 
+        productId, 
+        complianceScore: report.score,
+        complianceStatus: finalStatus,
+        evaluatedRules: report.evaluatedRules,
+        violations: complianceChecks,
+        recommendations: report.violations.map(v => v.recommendedFix),
+        missingDocuments: report.violations.filter(v => v.missingEvidence).map(v => v.missingEvidence),
+        reportId: reportId,
+        message: `Product created successfully. Overall Status: ${finalStatus}`,
+        compliance_checks: complianceChecks 
+      } 
     });
   } catch (error: any) {
     await connection.rollback();
@@ -358,8 +369,17 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
     res.json({
       success: true,
       data: {
-        productId: parseInt(id), status: finalStatus, message: `Product updated. Compliance re-evaluated. Status: ${finalStatus}`,
-        compliance_checks: complianceChecks, confidence_score
+        productId: parseInt(id), 
+        complianceScore: report.score,
+        complianceStatus: finalStatus,
+        evaluatedRules: report.evaluatedRules,
+        violations: complianceChecks,
+        recommendations: report.violations.map(v => v.recommendedFix),
+        missingDocuments: report.violations.filter(v => v.missingEvidence).map(v => v.missingEvidence),
+        reportId: reportId,
+        message: `Product updated. Compliance re-evaluated. Status: ${finalStatus}`,
+        compliance_checks: complianceChecks, 
+        confidence_score: report.score
       }
     });
   } catch (error: any) {

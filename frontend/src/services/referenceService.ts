@@ -19,6 +19,7 @@ export interface DocumentType {
   type_id: number;
   name: string;
   description: string;
+  regionId?: number;
   domains: DocumentTypeDomain[];
 }
 

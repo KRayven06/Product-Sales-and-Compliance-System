@@ -62,6 +62,11 @@ async function start() {
     })
   })
 
+ 
+ 
+// Trigger Restart 2
+ 
+ 
   process.on('SIGTERM', async () => {
     await closeDb()
     server.close(() => process.exit(0))

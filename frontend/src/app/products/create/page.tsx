@@ -96,7 +96,8 @@ export default function CreateProductPage() {
   const selectedDomainId = selectedDomain?.domain_id
 
   const visibleDocs = bootstrap?.documentTypes?.filter(doc => 
-    doc.domains?.some(d => d.domain_id === selectedDomainId)
+    doc.domains?.some(d => d.domain_id === selectedDomainId) &&
+    (doc.regionId === null || doc.regionId === 1 || doc.regionId === Number(regionId))
   ) || []
 
   const mandatoryDocs = visibleDocs.filter(doc => 

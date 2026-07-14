@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { login } from '../controllers/authController';
 import { getProducts, getProductById, createProduct, updateProduct } from '../controllers/productController';
 import { getSales, createSale } from '../controllers/saleController';
-import { getComplianceRecords, getComplianceCoverage, getExplanation } from '../controllers/complianceController';
+import { getComplianceRecords, getComplianceCoverage, getExplanation, getComplianceReport } from '../controllers/complianceController';
 import { getDashboardSummary, getGraphData } from '../controllers/dashboardController';
 import { getRegions } from '../controllers/regionController';
 import { uploadDocument, upload } from '../controllers/uploadController';
@@ -62,6 +62,7 @@ router.put('/product/:id', updateProduct);
 router.get('/compliance', getComplianceRecords);
 router.get('/compliance/coverage', getComplianceCoverage);
 router.get('/compliance/explanation/:violationId', getExplanation);
+router.get('/products/:id/compliance-report', getComplianceReport);
 
 // Sales
 router.get('/sales', getSales);

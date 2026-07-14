@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Package, ArrowLeft, Loader2, ShieldCheck, ShieldAlert, AlertTriangle, Zap, Scale, CheckCircle2, XCircle, Clock, FileText, Wrench, UploadCloud } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { ComplianceDashboard } from "@/components/compliance/ComplianceDashboard"
 
 export default function ProductDetailPage() {
   const params = useParams()
@@ -13,6 +14,7 @@ export default function ProductDetailPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [data, setData] = useState<any>(null)
+  const [activeTab, setActiveTab] = useState('overview')
 
   const fetchData = async () => {
     if (!productId) return
@@ -110,6 +112,24 @@ export default function ProductDetailPage() {
           </div>
         </CardContent>
       </Card>
+
+      <div className="flex bg-muted/30 p-1 rounded-lg w-full max-w-[400px] mb-6">
+        <button 
+          onClick={() => setActiveTab('overview')}
+          className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'overview' ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:bg-muted/50'}`}
+        >
+          Product Overview
+        </button>
+        <button 
+          onClick={() => setActiveTab('compliance')}
+          className={`flex-1 py-1.5 text-sm font-medium rounded-md transition-colors ${activeTab === 'compliance' ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:bg-muted/50'}`}
+        >
+          Compliance Intelligence
+        </button>
+      </div>
+
+      {activeTab === 'overview' && (
+      <div className="space-y-6">
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* LEFT: ATTRIBUTES & DOCS */}
@@ -221,7 +241,6 @@ export default function ProductDetailPage() {
           </Card>
         </div>
       </div>
-
       {/* ANALYSIS HISTORY */}
       {extData.analysisHistory && extData.analysisHistory.length > 0 && (
         <Card className="bg-card shadow-sm border-border overflow-hidden">
@@ -266,7 +285,12 @@ export default function ProductDetailPage() {
           </CardContent>
         </Card>
       )}
+      </div>
+      )}
 
+      {activeTab === 'compliance' && (
+        <ComplianceDashboard productId={productId} />
+      )}
     </div>
   )
 }

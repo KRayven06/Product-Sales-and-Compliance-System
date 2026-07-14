@@ -3,28 +3,36 @@ export interface ExtractedField {
   confidence: number;
 }
 
-export function parseTextractResponse(json: any): Record<string, ExtractedField> {
+export interface ParseResult {
+  parsedFields: Record<string, ExtractedField>;
+  extractedText: string;
+  averageConfidence: number;
+}
+
+export function parseTextractResponse(json: any): ParseResult {
   const parsedFields: Record<string, ExtractedField> = {};
+  let extractedText = '';
+  let totalConfidence = 0;
+  let textBlockCount = 0;
 
   if (!json?.Blocks || !Array.isArray(json.Blocks)) {
     console.warn('[TEXTRACT_PARSER] Invalid Textract response structure: Missing Blocks array');
-    return parsedFields;
+    return { parsedFields, extractedText, averageConfidence: 0 };
   }
 
   const blocks = json.Blocks;
 
-  console.log('[TEXTRACT_PARSER] --- RAW BLOCKS DUMP ---');
-  for (const block of blocks) {
-    console.log(JSON.stringify({
-      Id: block.Id,
-      BlockType: block.BlockType,
-      EntityTypes: block.EntityTypes,
-      Text: block.Text,
-      Confidence: block.Confidence,
-      Relationships: block.Relationships ? block.Relationships.map((r: any) => ({ Type: r.Type, Ids: r.Ids })) : undefined
-    }));
+  // Extract full text and document confidence
+  const lineBlocks = blocks.filter((b: any) => b.BlockType === 'LINE');
+  for (const block of lineBlocks) {
+    if (block.Text) {
+      extractedText += block.Text + '\n';
+      totalConfidence += block.Confidence || 0;
+      textBlockCount++;
+    }
   }
-  console.log('[TEXTRACT_PARSER] --- END RAW BLOCKS DUMP ---');
+  const averageConfidence = textBlockCount > 0 ? totalConfidence / textBlockCount : 0;
+  extractedText = extractedText.trim();
 
   // 1. Map blocks by ID for easy lookup
   const blockMap: Record<string, any> = {};
@@ -133,5 +141,5 @@ export function parseTextractResponse(json: any): Record<string, ExtractedField>
     }
   }
 
-  return parsedFields;
+  return { parsedFields, extractedText, averageConfidence };
 }

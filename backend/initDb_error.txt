@@ -1,0 +1,4 @@
+Error: Table 'rkms_rule_expectation' already exists
+    at initDb (D:\Data\Projects\Aegis Compliance\backend\src\database\connection.ts:62:30)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at start (D:\Data\Projects\Aegis Compliance\backend\src\server.ts:41:5)

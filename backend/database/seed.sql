@@ -1,6 +1,7 @@
 -- 1. Reset Data
 SET FOREIGN_KEY_CHECKS = 0;
 TRUNCATE TABLE RKMS_Rule_Evidence;
+TRUNCATE TABLE RKMS_RULE_EXPECTATION;
 TRUNCATE TABLE RKMS_Rule;
 TRUNCATE TABLE RKMS_Requirement;
 TRUNCATE TABLE RKMS_Clause;
@@ -29,92 +30,155 @@ INSERT INTO RKMS_Domain (domain_id, name) VALUES
 (3, 'FinTech'),
 (4, 'Software');
 
--- 3. Document Types
-INSERT INTO DOCUMENT_TYPE (type_id, name, description) VALUES 
-(1, 'Medical Device License', 'Official license to sell medical devices'),
-(2, 'FSSAI License', 'Food safety license'),
-(3, 'Privacy Policy', 'Data privacy terms'),
-(4, 'Manufacturing License', 'License to manufacture goods'),
-(5, 'ISO 27001 Certificate', 'Information security certificate');
+-- 3. Document Types (Specific to Domain/Region)
+INSERT INTO DOCUMENT_TYPE (type_id, name, description, region_id) VALUES 
+(1, 'WHO Compliance Certificate', 'Global Healthcare', 1),
+(2, 'Codex Food Safety Certificate', 'Global Food', 1),
+(3, 'PCI DSS Compliance Report', 'Global FinTech', 1),
+(4, 'ISO 27001 Certificate', 'Global Software', 1),
+
+(5, 'FDA 510(k) Clearance', 'USA Healthcare Device', 3),
+(6, 'HIPAA BAA', 'USA Healthcare Privacy', 3),
+(7, 'FSMA Food Safety Plan', 'USA Food', 3),
+(8, 'SOX Audit Report', 'USA FinTech', 3),
+(9, 'CCPA Privacy Policy', 'USA Software', 3),
+
+(10, 'EU CE Marking Certificate', 'Europe Healthcare', 4),
+(11, 'EFSA Health Certificate', 'Europe Food', 4),
+(12, 'PSD2 Authorization Certificate', 'Europe FinTech', 4),
+(13, 'GDPR Data Processing Agreement', 'Europe Software', 4),
+
+(14, 'CDSCO Manufacturing License', 'India Healthcare', 2),
+(15, 'FSSAI License', 'India Food', 2),
+(16, 'RBI KYC Audit Report', 'India FinTech', 2),
+(17, 'DPDP Privacy Policy', 'India Software', 2);
 
 -- 3a. Domain Document Types Mapping
 INSERT INTO RKMS_Domain_Document_Type (domain_id, type_id, is_mandatory) VALUES 
-(1, 1, TRUE),  -- Healthcare -> Medical Device License (Mandatory)
-(1, 4, TRUE),  -- Healthcare -> Manufacturing License (Mandatory)
-(2, 2, TRUE),  -- Food -> FSSAI License (Mandatory)
-(3, 3, TRUE),  -- FinTech -> Privacy Policy (Mandatory)
-(3, 5, FALSE), -- FinTech -> ISO 27001 (Optional)
-(4, 3, TRUE),  -- Software -> Privacy Policy (Mandatory)
-(4, 5, FALSE); -- Software -> ISO 27001 (Optional)
+(1, 1, TRUE), (2, 2, TRUE), (3, 3, TRUE), (4, 4, TRUE),
+(1, 5, TRUE), (1, 6, TRUE), (2, 7, TRUE), (3, 8, TRUE), (4, 9, TRUE),
+(1, 10, TRUE), (2, 11, TRUE), (3, 12, TRUE), (4, 13, TRUE),
+(1, 14, TRUE), (2, 15, TRUE), (3, 16, TRUE), (4, 17, TRUE);
 
--- 4. Canonical Aliases
+-- 4. Canonical Aliases (Generic)
 INSERT INTO RKMS_Canonical_Alias (alias_name, canonical_field, domain_id) VALUES 
 ('licence no', 'license_number', 1),
-('license no', 'license_number', 1),
-('license #', 'license_number', 1),
-('fssai', 'fssaiLicenseNumber', 2),
-('batch no', 'batch_number', 1),
-('lot no', 'batch_number', 1),
-('expiry date', 'expiry_date', 1),
-('exp date', 'expiry_date', 1);
+('fssai', 'fssaiLicenseNumber', 2);
 
 -- 5. Authorities
--- (India = Region 2, USA = Region 3, Europe = Region 4)
 INSERT INTO RKMS_Authority (authority_id, name, country, region_id, domain_id) VALUES 
-(1, 'CDSCO', 'India', 2, 1),
-(2, 'FDA', 'USA', 3, 1),
-(3, 'European Commission', 'Europe', 4, 1),
-(4, 'FSSAI', 'India', 2, 2),
-(5, 'RBI', 'India', 2, 3),
-(6, 'EDPB', 'Europe', 4, 4);
+(1, 'WHO', 'Global', 1, 1),
+(2, 'Codex Alimentarius', 'Global', 1, 2),
+(3, 'PCI Council', 'Global', 1, 3),
+(4, 'ISO', 'Global', 1, 4),
+(5, 'FDA', 'USA', 3, 1),
+(6, 'SEC', 'USA', 3, 3),
+(7, 'California AG', 'USA', 3, 4),
+(8, 'EMA', 'Europe', 4, 1),
+(9, 'EFSA', 'Europe', 4, 2),
+(10, 'EDPB', 'Europe', 4, 4),
+(11, 'CDSCO', 'India', 2, 1),
+(12, 'FSSAI', 'India', 2, 2),
+(13, 'RBI', 'India', 2, 3),
+(14, 'MeitY', 'India', 2, 4);
 
 -- 6. Regulations
 INSERT INTO RKMS_Regulation (regulation_id, name, regulation_code, official_source_url, authority_id, domain_id, region_id) VALUES 
-(1, 'Medical Device Rules 2017', 'MDR2017', 'https://cdsco.gov.in', 1, 1, 2),
-(2, 'FSSAI Licensing and Registration of Food Businesses', 'FSSAI-L', 'https://fssai.gov.in', 4, 2, 2),
-(3, 'General Data Protection Regulation', 'GDPR', 'https://gdpr-info.eu', 6, 4, 4),
-(4, 'RBI KYC Master Direction', 'RBI-KYC', 'https://rbi.org.in', 5, 3, 2);
+(1, 'WHO Medical Device Guidelines', 'WHO-MD', 'https://who.int', 1, 1, 1),
+(2, 'Codex Alimentarius', 'CODEX', 'https://fao.org', 2, 2, 1),
+(3, 'PCI-DSS v4.0', 'PCI-DSS', 'https://pcisecuritystandards.org', 3, 3, 1),
+(4, 'ISO 27001 Security Baseline', 'ISO27001', 'https://iso.org', 4, 4, 1),
+(5, 'FDA Title 21 CFR', 'FDA-CFR', 'https://fda.gov', 5, 1, 3),
+(6, 'HIPAA', 'HIPAA', 'https://hhs.gov', 5, 1, 3),
+(7, 'FDA FSMA', 'FSMA', 'https://fda.gov', 5, 2, 3),
+(8, 'SOX Act', 'SOX', 'https://sec.gov', 6, 3, 3),
+(9, 'CCPA', 'CCPA', 'https://oag.ca.gov', 7, 4, 3),
+(10, 'EU MDR', 'EU-MDR', 'https://ema.europa.eu', 8, 1, 4),
+(11, 'EFSA General Food Law', 'EFSA-GFL', 'https://efsa.europa.eu', 9, 2, 4),
+(12, 'PSD2', 'PSD2', 'https://eba.europa.eu', 10, 3, 4),
+(13, 'GDPR', 'GDPR', 'https://gdpr-info.eu', 10, 4, 4),
+(14, 'CDSCO Medical Device Rules 2017', 'MDR2017', 'https://cdsco.gov.in', 11, 1, 2),
+(15, 'FSSAI Licensing', 'FSSAI-L', 'https://fssai.gov.in', 12, 2, 2),
+(16, 'RBI KYC Master Direction', 'RBI-KYC', 'https://rbi.org.in', 13, 3, 2),
+(17, 'DPDP Act 2023', 'DPDP2023', 'https://meity.gov.in', 14, 4, 2);
 
 -- 7. Regulation Versions
 INSERT INTO RKMS_Regulation_Version (version_id, regulation_id, version_string, publication_date, effective_date, status) VALUES 
-(1, 1, '2017.1', '2017-01-01', '2017-01-01', 'ACTIVE'),
-(2, 2, '2011.1', '2011-08-01', '2011-08-01', 'ACTIVE'),
-(3, 3, '2018.1', '2016-04-27', '2018-05-25', 'ACTIVE'),
-(4, 4, '2016.1', '2016-02-25', '2016-02-25', 'ACTIVE');
+(1, 1, 'v1', '2020-01-01', '2020-01-01', 'ACTIVE'),
+(2, 2, 'v1', '2020-01-01', '2020-01-01', 'ACTIVE'),
+(3, 3, 'v4.0', '2022-03-31', '2024-03-31', 'ACTIVE'),
+(4, 4, 'v2022', '2022-10-01', '2022-10-01', 'ACTIVE'),
+(5, 5, 'v1', '2020-01-01', '2020-01-01', 'ACTIVE'),
+(6, 6, 'v1', '2003-04-14', '2003-04-14', 'ACTIVE'),
+(7, 7, 'v1', '2011-01-04', '2011-01-04', 'ACTIVE'),
+(8, 8, 'v1', '2002-07-30', '2002-07-30', 'ACTIVE'),
+(9, 9, 'v1', '2020-01-01', '2020-01-01', 'ACTIVE'),
+(10, 10, 'v1', '2021-05-26', '2021-05-26', 'ACTIVE'),
+(11, 11, 'v1', '2002-01-28', '2002-01-28', 'ACTIVE'),
+(12, 12, 'v1', '2015-11-25', '2018-01-13', 'ACTIVE'),
+(13, 13, 'v1', '2016-04-27', '2018-05-25', 'ACTIVE'),
+(14, 14, 'v2017', '2017-01-01', '2017-01-01', 'ACTIVE'),
+(15, 15, 'v2011', '2011-08-01', '2011-08-01', 'ACTIVE'),
+(16, 16, 'v2016', '2016-02-25', '2016-02-25', 'ACTIVE'),
+(17, 17, 'v2023', '2023-08-11', '2023-08-11', 'ACTIVE');
 
--- 8. Sections
+-- 8. Sections (Dummy Sections)
 INSERT INTO RKMS_Section (section_id, version_id, section_number, title) VALUES 
-(1, 1, 'Chapter 4', 'Manufacture for Sale or for Distribution'),
-(2, 2, 'Part II', 'General Requirements on Hygienic and Sanitary Practices'),
-(3, 3, 'Chapter 2', 'Principles'),
-(4, 4, 'Chapter III', 'Customer Acceptance Policy');
+(1, 1, 'S1', 'Compliance'), (2, 2, 'S1', 'Food Safety'), (3, 3, 'S1', 'Data Security'), (4, 4, 'S1', 'ISMS'),
+(5, 5, 'S1', 'Clearance'), (6, 6, 'S1', 'BAA'), (7, 7, 'S1', 'Safety Plan'), (8, 8, 'S1', 'Audit'), (9, 9, 'S1', 'Privacy'),
+(10, 10, 'S1', 'CE Marking'), (11, 11, 'S1', 'Health Cert'), (12, 12, 'S1', 'Auth'), (13, 13, 'S1', 'DPA'),
+(14, 14, 'S1', 'Mfg License'), (15, 15, 'S1', 'FSSAI'), (16, 16, 'S1', 'KYC'), (17, 17, 'S1', 'DPDP');
 
--- 9. Clauses
+-- 9. Clauses (Dummy Clauses)
 INSERT INTO RKMS_Clause (clause_id, section_id, clause_number, raw_text) VALUES 
-(1, 1, 'Rule 20', 'Application for grant of licence or loan licence to manufacture for sale or for distribution.'),
-(2, 2, '2.1.1', 'Food Business Operator must possess a valid FSSAI license.'),
-(3, 3, 'Article 5', 'Personal data shall be processed lawfully, fairly and in a transparent manner.'),
-(4, 4, 'Section 16', 'REs shall establish a policy for customer acceptance, ensuring KYC documents are collected.');
+(1, 1, 'C1', 'WHO compliance required.'), (2, 2, 'C1', 'Codex certificate required.'), (3, 3, 'C1', 'PCI report required.'), (4, 4, 'C1', 'ISO 27001 required.'),
+(5, 5, 'C1', 'FDA 510k required.'), (6, 6, 'C1', 'HIPAA BAA required.'), (7, 7, 'C1', 'FSMA Plan required.'), (8, 8, 'C1', 'SOX Audit required.'), (9, 9, 'C1', 'CCPA Privacy required.'),
+(10, 10, 'C1', 'CE Marking required.'), (11, 11, 'C1', 'EFSA Cert required.'), (12, 12, 'C1', 'PSD2 Auth required.'), (13, 13, 'C1', 'GDPR DPA required.'),
+(14, 14, 'C1', 'CDSCO Mfg License required.'), (15, 15, 'C1', 'FSSAI License required.'), (16, 16, 'C1', 'RBI KYC required.'), (17, 17, 'C1', 'DPDP Privacy required.');
 
 -- 10. Requirements
 INSERT INTO RKMS_Requirement (req_id, clause_id, description) VALUES 
-(1, 1, 'Manufacturer must have a valid Medical Device Manufacturing License.'),
-(2, 2, 'The product must be associated with a valid 14-digit FSSAI license number.'),
-(3, 3, 'The application must collect explicit user consent and have a privacy policy.'),
-(4, 4, 'Financial product must have a valid KYC Policy document.');
+(1, 1, 'Must have WHO certificate.'), (2, 2, 'Must have Codex certificate.'), (3, 3, 'Must have PCI DSS report.'), (4, 4, 'Must have ISO 27001 certificate.'),
+(5, 5, 'Must have FDA 510k.'), (6, 6, 'Must have HIPAA BAA.'), (7, 7, 'Must have FSMA Safety Plan.'), (8, 8, 'Must have SOX Audit.'), (9, 9, 'Must have CCPA Privacy Policy.'),
+(10, 10, 'Must have CE Marking.'), (11, 11, 'Must have EFSA Cert.'), (12, 12, 'Must have PSD2 Auth.'), (13, 13, 'Must have GDPR DPA.'),
+(14, 14, 'Must have CDSCO License.'), (15, 15, 'Must have FSSAI License.'), (16, 16, 'Must have RBI KYC Audit.'), (17, 17, 'Must have DPDP Privacy Policy.');
 
--- 11. Rules (Using the new operators)
+-- 11. Rules
 INSERT INTO RKMS_Rule (rule_id, req_id, rule_name, description, expected_field, validation_type, expected_value, severity, weight, recommendation) VALUES 
-(1, 1, 'Valid Medical Device License', 'Checks if a valid license exists.', 'license_number', 'EXISTS', 'true', 'CRITICAL', 30, 'Upload a valid Medical Device Manufacturing License.'),
-(2, 2, 'FSSAI License 14 Digits', 'Checks if the FSSAI license is exactly 14 digits.', 'fssaiLicenseNumber', 'REGEX', '^[0-9]{14}$', 'CRITICAL', 50, 'Ensure the FSSAI license is 14 digits.'),
-(3, 3, 'Has Privacy Policy', 'Checks if the product has a privacy policy.', 'has_privacy_policy', 'EQUALS', '1', 'HIGH', 20, 'Enable the Privacy Policy requirement in product settings.'),
-(4, 4, 'KYC Policy Present', 'Checks if a KYC policy document has been uploaded and detected.', 'has_kyc_policy', 'EXISTS', 'true', 'CRITICAL', 40, 'Upload a valid KYC policy document.');
+(1, 1, 'WHO Certificate Present', 'Checks WHO cert', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload WHO Certificate.'),
+(2, 2, 'Codex Cert Present', 'Checks Codex cert', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload Codex Food Safety Certificate.'),
+(3, 3, 'PCI DSS Audit', 'Checks PCI report', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload PCI DSS Compliance Report.'),
+(4, 4, 'ISO 27001 Certificate Present', 'Checks ISO cert', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload ISO 27001 Certificate.'),
 
--- 12. Rule Evidence
+(5, 5, 'FDA 510(k) Clearance Check', 'Checks FDA 510k', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload FDA 510(k) Clearance.'),
+(6, 6, 'HIPAA BAA Content Check', 'Checks HIPAA BAA', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload HIPAA BAA.'),
+(7, 7, 'FSMA Safety Plan Check', 'Checks FSMA', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload FSMA Food Safety Plan.'),
+(8, 8, 'SOX Audit Report Check', 'Checks SOX', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload SOX Audit Report.'),
+(9, 9, 'CCPA Privacy Policy Check', 'Checks CCPA requirements', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Add CCPA requirements to Privacy Policy.'),
+
+(10, 10, 'EU CE Marking Check', 'Checks CE Marking', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload EU CE Marking Certificate.'),
+(11, 11, 'EFSA Cert Check', 'Checks EFSA', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload EFSA Health Certificate.'),
+(12, 12, 'PSD2 Auth Check', 'Checks PSD2', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload PSD2 Authorization Certificate.'),
+(13, 13, 'GDPR DPA Content Check', 'Checks GDPR DPA requirements', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload GDPR Data Processing Agreement.'),
+
+(14, 14, 'CDSCO License Present', 'Checks CDSCO Mfg license', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload CDSCO Manufacturing License.'),
+(15, 15, 'FSSAI License Present', 'Checks FSSAI License', 'fssaiLicenseNumber', 'REGEX', '^[0-9]{14}$', 'CRITICAL', 50, 'Ensure the FSSAI license is 14 digits.'),
+(16, 16, 'RBI KYC Audit Check', 'Checks RBI KYC', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Upload RBI KYC Audit Report.'),
+(17, 17, 'DPDP Privacy Policy Check', 'Checks DPDP requirements', 'RAW_TEXT', 'CONTAINS', NULL, 'HIGH', 20, 'Add DPDP requirements to Privacy Policy.');
+
+-- 12. Rule Evidence (Maps Rule to Document Type ID)
 INSERT INTO RKMS_Rule_Evidence (evidence_id, rule_id, type_id) VALUES 
-(1, 1, 1),
-(2, 1, 4),
-(3, 2, 2);
+(1, 1, 1), (2, 2, 2), (3, 3, 3), (4, 4, 4),
+(5, 5, 5), (6, 6, 6), (7, 7, 7), (8, 8, 8), (9, 9, 9),
+(10, 10, 10), (11, 11, 11), (12, 12, 12), (13, 13, 13),
+(14, 14, 14), (15, 15, 15), (16, 16, 16), (17, 17, 17);
+
+-- 12b. Rule Expectations (For OCR CONTAINS)
+INSERT INTO RKMS_RULE_EXPECTATION (expectation_id, rule_id, expected_value, is_mandatory) VALUES 
+(1, 1, 'who', TRUE), (2, 2, 'codex', TRUE), (3, 3, 'pci', TRUE), (4, 4, 'iso/iec 27001', TRUE),
+(5, 5, '510(k)', TRUE), (6, 6, 'hipaa', TRUE), (7, 6, 'business associate', TRUE), (8, 7, 'fsma', TRUE), (9, 8, 'sox', TRUE), (10, 9, 'california', TRUE), (11, 9, 'opt-out', TRUE),
+(12, 10, 'ce marking', TRUE), (13, 11, 'efsa', TRUE), (14, 12, 'psd2', TRUE), (15, 13, 'gdpr', TRUE), (16, 13, 'sub-processor', TRUE), (17, 13, 'article 28', TRUE),
+(18, 14, 'cdsco', TRUE), (19, 16, 'rbi', TRUE), (20, 16, 'kyc', TRUE), (21, 17, 'data fiduciary', TRUE), (22, 17, 'dpdp', TRUE);
 
 -- 13. Users
 INSERT INTO Users (user_id, username, email, password_hash, role) VALUES 
@@ -125,110 +189,128 @@ INSERT INTO Users (user_id, username, email, password_hash, role) VALUES
 
 -- 14. Products
 INSERT INTO Product (product_id, product_name, description, category, price, region_id) VALUES 
-(1, 'Surgical Mask 100pk', 'High quality masks', 'Healthcare', 299, 1),
-(2, 'Organic Apples', 'Fresh fruits', 'Food', 12.5, 2),
-(3, 'Finance App Premium', 'FinTech software', 'FinTech', 45, 3),
-(4, 'Stethoscope', 'Medical device', 'Healthcare', 89, 2),
-(5, 'ERP System', 'Software', 'Software', 150, 1),
-(6, 'Vitamin C', 'Supplements', 'Healthcare', 3.5, 3),
-(7, 'Stock API', 'FinTech API', 'FinTech', 49.99, 3),
-(8, 'Pasta', 'Italian pasta', 'Food', 20, 2),
-(9, 'Honey', 'Raw honey', 'Food', 9.99, 2),
-(10, 'CRM Software', 'B2B Software', 'Software', 15, 1),
-(11, 'Bandages', 'First aid', 'Healthcare', 5, 1),
-(12, 'Olive Oil', 'Extra virgin', 'Food', 25, 2),
-(13, 'Payment Gateway', 'FinTech', 'FinTech', 5000, 3),
-(14, 'HR Software', 'Software', 'Software', 18, 3),
-(15, 'Free Trial Software', 'Software', 'Software', 0, 3),
-(16, 'Wheelchair', 'Medical', 'Healthcare', 199, 1),
-(17, 'Gloves', 'Medical', 'Healthcare', 12, 1),
-(18, 'Bread', 'Bakery', 'Food', 8.5, 2);
+(1, 'USA Medical Device A', 'Surgical device', 'Healthcare', 299, 3),
+(2, 'USA FinTech App', 'Trading App', 'FinTech', 45, 3),
+(3, 'EU Patient Portal', 'Medical software', 'Healthcare', 89, 4),
+(4, 'Global SaaS Analytics', 'Software', 'Software', 150, 1),
+(5, 'India Payments API', 'FinTech API', 'FinTech', 49.99, 2),
+(6, 'EU Logistics Software', 'Software', 'Software', 150, 4),
+(7, 'USA Telehealth Platform', 'Software', 'Software', 199, 3);
 
--- 15. Compliance Reports
-INSERT INTO Compliance_Report (report_id, product_id, status, score) VALUES 
-(1, 1, 'COMPLIANT', 95),
-(2, 2, 'NON_COMPLIANT', 45),
-(3, 3, 'COMPLIANT', 100),
-(4, 4, 'NON_COMPLIANT', 25),
-(5, 5, 'NON_COMPLIANT', 30);
-
--- 16. Violations
-INSERT INTO Violation (violation_id, report_id, rule_id, reason, missing_evidence) VALUES 
-(1, 2, 2, 'FSSAI License number is missing or invalid.', 'FSSAI Certificate'),
-(2, 4, 1, 'Medical Device Manufacturing License not provided.', 'Medical Device License'),
-(3, 5, 3, 'Privacy Policy is completely missing from product terms.', 'Privacy Policy PDF');
-
--- ========== 6. SALES AND SALE_PRODUCTS ==========
+-- 15. Sales
 INSERT INTO Sale (sale_id, user_id, total_amount, sale_date, region_id) VALUES
-(1, 2, 299.00, '2026-03-05 10:00:00', 1),
-(2, 3, 25.00, '2026-03-10 12:30:00', 2),
-(3, 4, 150.00, '2026-03-15 09:15:00', 1),
-(4, 2, 45.00, '2026-03-20 14:45:00', 3),
-(5, 3, 20.00, '2026-03-25 11:20:00', 2),
-(6, 4, 3.50, '2026-04-02 08:10:00', 3),
-(7, 2, 49.99, '2026-04-05 16:05:00', 3),
-(8, 3, 25.00, '2026-04-10 13:50:00', 2),
-(9, 4, 18.00, '2026-04-15 10:30:00', 3),
-(10, 2, 5000.00, '2026-04-20 09:00:00', 3);
+(1, 2, 1495.00, '2026-06-01 10:00:00', 3),
+(2, 3, 890.00, '2026-06-05 14:30:00', 4),
+(3, 4, 299.94, '2026-06-10 09:15:00', 1),
+(4, 2, 597.00, '2026-06-15 16:45:00', 3),
+(5, 3, 1250.00, '2026-06-20 11:20:00', 4),
+(6, 4, 450.00, '2026-06-25 13:10:00', 2),
+(7, 2, 1990.00, '2026-07-01 08:05:00', 3),
+(8, 3, 300.00, '2026-07-05 15:55:00', 4),
+(9, 4, 1500.00, '2026-07-10 12:40:00', 1),
+(10, 2, 89.00, '2026-07-12 09:30:00', 4);
 
+-- 16. Sale_Products
 INSERT INTO Sale_Product (sale_id, product_id, quantity, unit_price) VALUES
-(1, 1, 1, 299.00),
-(2, 2, 2, 12.50),
-(3, 5, 1, 150.00),
-(4, 3, 1, 45.00),
-(5, 8, 1, 20.00),
-(6, 6, 1, 3.50),
-(7, 7, 1, 49.99),
-(8, 12, 1, 25.00),
-(9, 14, 1, 18.00),
-(10, 13, 1, 5000.00);
+(1, 1, 5, 299.00),
+(2, 3, 10, 89.00),
+(3, 5, 6, 49.99),
+(4, 7, 3, 199.00),
+(5, 6, 8, 150.00),
+(6, 2, 10, 45.00),
+(7, 7, 10, 199.00),
+(8, 6, 2, 150.00),
+(9, 4, 10, 150.00),
+(10, 3, 1, 89.00);
 
--- 17. RKMS Reference Dataset (E2E Integration Test Gold Standards)
-INSERT INTO RKMS_REFERENCE_DATASET (dataset_id, document_name, domain_id, region_id, expected_fields, expected_rules, expected_score, expected_status, reference_document_path, last_verified, verified_by) VALUES
-(1, 'E2E_Healthcare_Doc', 1, 2, '{"license_number": "MDL-9999"}', '[{"rule_id": 1, "expected_status": "PASS"}]', 100.00, 'COMPLIANT', '/mock/s3/healthcare_doc.pdf', CURRENT_TIMESTAMP, 'System'),
-(2, 'E2E_Food_Doc', 2, 2, '{"fssaiLicenseNumber": "10012011009999"}', '[{"rule_id": 2, "expected_status": "PASS"}]', 100.00, 'COMPLIANT', '/mock/s3/food_doc.pdf', CURRENT_TIMESTAMP, 'System'),
-(3, 'E2E_Software_Doc', 4, 4, '{"has_privacy_policy": "1"}', '[{"rule_id": 3, "expected_status": "PASS"}]', 100.00, 'COMPLIANT', '/mock/s3/software_doc.pdf', CURRENT_TIMESTAMP, 'System'),
-(4, 'E2E_FinTech_Doc', 3, 2, '{"has_kyc_policy": "true"}', '[{"rule_id": 4, "expected_status": "PASS"}]', 100.00, 'COMPLIANT', '/mock/s3/fintech_doc.pdf', CURRENT_TIMESTAMP, 'System');
+-- 17. Regulation Applicability
+INSERT INTO RKMS_REGULATION_APPLICABILITY (regulation_id, field, operator, expected_value, is_mandatory) VALUES
+(6, 'stores_personal_data', 'EQUALS', '1', TRUE), -- HIPAA applies if it stores personal data
+(9, 'stores_personal_data', 'EQUALS', '1', TRUE), -- CCPA applies if it stores personal data
+(13, 'stores_personal_data', 'EQUALS', '1', TRUE), -- GDPR applies if it stores personal data
+(13, 'has_privacy_policy', 'EQUALS', '1', TRUE),
+(17, 'stores_personal_data', 'EQUALS', '1', TRUE); -- DPDP applies if it stores personal data
 
--- 18. RKMS Test Cases (Golden Dataset)
-INSERT INTO RKMS_TEST_CASE (test_id, test_name, domain_id, region_id, expected_result, ref_regulation_id, ref_version_id, ref_section_id, ref_clause_id, ref_req_id, ref_rule_id, ref_evidence_type_id, expected_canonical_fields, expected_violations, expected_compliance_score) VALUES
-(1, 'Healthcare_PASS_0', 1, 2, 'PASS', 1, 1, 1, 1, 1, 1, 1, '{"license_number": "MDL-1000"}', '[]', 100.0),
-(2, 'Healthcare_PASS_1', 1, 2, 'PASS', 1, 1, 1, 1, 1, 1, 1, '{"license_number": "MDL-1001"}', '[]', 100.0),
-(3, 'Healthcare_PASS_2', 1, 2, 'PASS', 1, 1, 1, 1, 1, 1, 1, '{"license_number": "MDL-1002"}', '[]', 100.0),
-(4, 'Healthcare_FAIL_Missing_3', 1, 2, 'FAIL', 1, 1, 1, 1, 1, 1, 1, '{}', '[{"rule_id": 1, "reason": "Check failed"}]', 0.0),
-(5, 'Healthcare_FAIL_InvalidFormat_4', 1, 2, 'FAIL', 1, 1, 1, 1, 1, 1, 1, '{"license_number": null}', '[{"rule_id": 1, "reason": "Check failed"}]', 0.0),
-(6, 'Healthcare_FAIL_WrongRegion_5', 1, 3, 'PASS', NULL, NULL, NULL, NULL, NULL, NULL, NULL, '{}', '[]', 100.0),
-(7, 'Healthcare_FAIL_Missing_6', 1, 2, 'FAIL', 1, 1, 1, 1, 1, 1, 1, '{}', '[{"rule_id": 1, "reason": "Check failed"}]', 0.0),
-(8, 'Healthcare_PASS_7', 1, 2, 'PASS', 1, 1, 1, 1, 1, 1, 1, '{"license_number": "MDL-1003"}', '[]', 100.0),
-(9, 'Healthcare_PASS_8', 1, 2, 'PASS', 1, 1, 1, 1, 1, 1, 1, '{"license_number": "MDL-1004"}', '[]', 100.0),
-(10, 'Healthcare_FAIL_Missing_9', 1, 2, 'FAIL', 1, 1, 1, 1, 1, 1, 1, '{}', '[{"rule_id": 1, "reason": "Check failed"}]', 0.0),
-(11, 'Food_PASS_0', 2, 2, 'PASS', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "10012011001000"}', '[]', 100.0),
-(12, 'Food_PASS_1', 2, 2, 'PASS', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "10012011001001"}', '[]', 100.0),
-(13, 'Food_PASS_2', 2, 2, 'PASS', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "10012011001002"}', '[]', 100.0),
-(14, 'Food_FAIL_InvalidLength_3', 2, 2, 'FAIL', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "123"}', '[{"rule_id": 2, "reason": "Check failed"}]', 0.0),
-(15, 'Food_FAIL_InvalidLength_4', 2, 2, 'FAIL', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "12345"}', '[{"rule_id": 2, "reason": "Check failed"}]', 0.0),
-(16, 'Food_FAIL_Missing_5', 2, 2, 'FAIL', 2, 2, 2, 2, 2, 2, 2, '{}', '[{"rule_id": 2, "reason": "Check failed"}]', 0.0),
-(17, 'Food_PASS_6', 2, 2, 'PASS', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "10012011001003"}', '[]', 100.0),
-(18, 'Food_PASS_7', 2, 2, 'PASS', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "10012011001004"}', '[]', 100.0),
-(19, 'Food_FAIL_Missing_8', 2, 2, 'FAIL', 2, 2, 2, 2, 2, 2, 2, '{}', '[{"rule_id": 2, "reason": "Check failed"}]', 0.0),
-(20, 'Food_FAIL_InvalidLength_9', 2, 2, 'FAIL', 2, 2, 2, 2, 2, 2, 2, '{"fssaiLicenseNumber": "AB12"}', '[{"rule_id": 2, "reason": "Check failed"}]', 0.0),
-(21, 'Software_PASS_0', 4, 4, 'PASS', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "1"}', '[]', 100.0),
-(22, 'Software_PASS_1', 4, 4, 'PASS', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "1"}', '[]', 100.0),
-(23, 'Software_PASS_2', 4, 4, 'PASS', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "1"}', '[]', 100.0),
-(24, 'Software_FAIL_Missing_3', 4, 4, 'FAIL', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "0"}', '[{"rule_id": 3, "reason": "Check failed"}]', 0.0),
-(25, 'Software_FAIL_Null_4', 4, 4, 'FAIL', 3, 3, 3, 3, 3, 3, 3, '{}', '[{"rule_id": 3, "reason": "Check failed"}]', 0.0),
-(26, 'Software_FAIL_Missing_5', 4, 4, 'FAIL', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "0"}', '[{"rule_id": 3, "reason": "Check failed"}]', 0.0),
-(27, 'Software_PASS_6', 4, 4, 'PASS', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "1"}', '[]', 100.0),
-(28, 'Software_PASS_7', 4, 4, 'PASS', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "1"}', '[]', 100.0),
-(29, 'Software_FAIL_Null_8', 4, 4, 'FAIL', 3, 3, 3, 3, 3, 3, 3, '{}', '[{"rule_id": 3, "reason": "Check failed"}]', 0.0),
-(30, 'Software_FAIL_Missing_9', 4, 4, 'FAIL', 3, 3, 3, 3, 3, 3, 3, '{"has_privacy_policy": "0"}', '[{"rule_id": 3, "reason": "Check failed"}]', 0.0),
-(31, 'FinTech_PASS_0', 3, 2, 'PASS', 4, 4, 4, 4, 4, 4, NULL, '{"has_kyc_policy": "true"}', '[]', 100.0),
-(32, 'FinTech_PASS_1', 3, 2, 'PASS', 4, 4, 4, 4, 4, 4, NULL, '{"has_kyc_policy": "true"}', '[]', 100.0),
-(33, 'FinTech_PASS_2', 3, 2, 'PASS', 4, 4, 4, 4, 4, 4, NULL, '{"has_kyc_policy": "true"}', '[]', 100.0),
-(34, 'FinTech_FAIL_3', 3, 2, 'FAIL', 4, 4, 4, 4, 4, 4, NULL, '{}', '[{"rule_id": 4, "reason": "Check failed"}]', 0.0),
-(35, 'FinTech_FAIL_4', 3, 2, 'FAIL', 4, 4, 4, 4, 4, 4, NULL, '{}', '[{"rule_id": 4, "reason": "Check failed"}]', 0.0),
-(36, 'FinTech_FAIL_5', 3, 2, 'FAIL', 4, 4, 4, 4, 4, 4, NULL, '{}', '[{"rule_id": 4, "reason": "Check failed"}]', 0.0),
-(37, 'FinTech_PASS_6', 3, 2, 'PASS', 4, 4, 4, 4, 4, 4, NULL, '{"has_kyc_policy": "true"}', '[]', 100.0),
-(38, 'FinTech_PASS_7', 3, 2, 'PASS', 4, 4, 4, 4, 4, 4, NULL, '{"has_kyc_policy": "true"}', '[]', 100.0),
-(39, 'FinTech_FAIL_8', 3, 2, 'FAIL', 4, 4, 4, 4, 4, 4, NULL, '{}', '[{"rule_id": 4, "reason": "Check failed"}]', 0.0),
-(40, 'FinTech_FAIL_9', 3, 2, 'FAIL', 4, 4, 4, 4, 4, 4, NULL, '{}', '[{"rule_id": 4, "reason": "Check failed"}]', 0.0);
+-- 18. Rule Preconditions
+INSERT INTO RKMS_RULE_PRECONDITION (rule_id, field, operator, expected_value) VALUES
+(13, 'has_privacy_policy', 'EQUALS', '1'); -- GDPR DPA Check only applies if Privacy Policy exists
+
+-- 19. Rule Dependencies
+-- Rule 13 (GDPR DPA Content Check) could theoretically depend on a basic GDPR rule, 
+-- but let's mock an example where Rule 7 depends on Rule 5 (Just for testing NOT_EXECUTED)
+INSERT INTO RKMS_RULE_DEPENDENCY (rule_id, depends_on_rule_id) VALUES
+(7, 5);
+
+-- 20. Configurations
+INSERT INTO RKMS_CONFIGURATION (config_key, config_value, description) VALUES
+('OCR_MIN_CONFIDENCE', '60', 'Minimum OCR confidence score to not flag for manual review'),
+('LOW_TRUST_THRESHOLD', '60', 'Below this trust score, evidence is considered poor'),
+('HIGH_TRUST_THRESHOLD', '85', 'Above this trust score, evidence is considered excellent'),
+('STRUCTURE_WARNING_THRESHOLD', '70', 'Below this structure score, flag a warning'),
+('MANUAL_REVIEW_THRESHOLD', '80', 'Threshold for mandatory manual review');
+
+-- 21. Authenticity Markers
+INSERT INTO RKMS_AUTHENTICITY_MARKER (marker_name, description) VALUES
+('Company Name', 'Detection of the company name'),
+('Privacy Heading', 'Detection of privacy policy specific headings'),
+('Effective Date', 'Detection of an effective or publish date'),
+('Version', 'Detection of a document version number'),
+('Certificate Number', 'Detection of an official certificate number'),
+('Issuer', 'Detection of an issuing organization'),
+('Accreditation Body', 'Detection of an accreditation body'),
+('QR Code', 'Detection of a QR code'),
+('Authority', 'Detection of an issuing authority'),
+('License Number', 'Detection of a license number'),
+('Seal', 'Detection of an official seal');
+
+-- 22. Authenticity Signals (Mapping)
+-- Privacy Policy
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Company Name'), 15, 'REGEX', '(?i)(aegis|company|inc|llc)' 
+FROM DOCUMENT_TYPE WHERE name = 'Privacy_Policy';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Privacy Heading'), 20, 'REGEX', '(?i)(privacy\\s*policy|data\\s*protection)' 
+FROM DOCUMENT_TYPE WHERE name = 'Privacy_Policy';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Effective Date'), 15, 'REGEX', '(?i)(effective\\s*date|last\\s*updated|published)' 
+FROM DOCUMENT_TYPE WHERE name = 'Privacy_Policy';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Version'), 10, 'REGEX', '(?i)(version|v\\d+\\.\\d+)' 
+FROM DOCUMENT_TYPE WHERE name = 'Privacy_Policy';
+
+-- ISO Certificate
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Certificate Number'), 20, 'REGEX', '(?i)(certificate\\s*no|cert\\s*number)' 
+FROM DOCUMENT_TYPE WHERE name = 'ISO_27001_Certificate';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Issuer'), 20, 'REGEX', '(?i)(issued\\s*by|certification\\s*body)' 
+FROM DOCUMENT_TYPE WHERE name = 'ISO_27001_Certificate';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Accreditation Body'), 15, 'REGEX', '(?i)(accreditation|ukas|anab)' 
+FROM DOCUMENT_TYPE WHERE name = 'ISO_27001_Certificate';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'QR Code'), 10, 'KEYWORD', 'qr code' 
+FROM DOCUMENT_TYPE WHERE name = 'ISO_27001_Certificate';
+
+-- Government License (using Banking_License as a placeholder if Government_License doesn't exist, will just use Banking_License)
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Authority'), 25, 'REGEX', '(?i)(government|department\\s*of|ministry)' 
+FROM DOCUMENT_TYPE WHERE name = 'Banking_License';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'License Number'), 20, 'REGEX', '(?i)(license\\s*no|lic\\s*no)' 
+FROM DOCUMENT_TYPE WHERE name = 'Banking_License';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'Seal'), 10, 'KEYWORD', 'seal' 
+FROM DOCUMENT_TYPE WHERE name = 'Banking_License';
+
+INSERT INTO RKMS_DOCUMENT_AUTHENTICITY_SIGNAL (type_id, marker_id, trust_bonus, detection_method, detection_pattern) 
+SELECT type_id, (SELECT marker_id FROM RKMS_AUTHENTICITY_MARKER WHERE marker_name = 'QR Code'), 10, 'KEYWORD', 'qr code' 
+FROM DOCUMENT_TYPE WHERE name = 'Banking_License';

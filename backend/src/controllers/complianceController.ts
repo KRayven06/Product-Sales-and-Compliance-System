@@ -3,6 +3,24 @@ import { asyncHandler } from '../utils/asyncHandler';
 import { getDb } from '../database/connection';
 import mysql from 'mysql2/promise';
 import { generateExplanation } from '../services/ragService';
+import { ComplianceReportService } from '../services/complianceReportService';
+
+export const getComplianceReport = asyncHandler(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const productId = parseInt(id, 10);
+  
+  if (isNaN(productId)) {
+    return res.status(400).json({ success: false, message: 'Invalid product ID' });
+  }
+
+  const report = await ComplianceReportService.getComplianceReport(productId);
+  
+  if (!report) {
+    return res.status(404).json({ success: false, message: 'Product not found' });
+  }
+
+  res.json({ success: true, report });
+});
 
 export const getComplianceRecords = asyncHandler(async (req: Request, res: Response) => {
   const { status, severity, search } = req.query;

@@ -1,0 +1,102 @@
+
+[2026-07-13T21:08:08.941Z] initDb FAILED: Error: Table 'rkms_rule_expectation' already exists
+    at initDb (D:\Data\Projects\Aegis Compliance\backend\src\database\connection.ts:62:30)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at start (D:\Data\Projects\Aegis Compliance\backend\src\server.ts:41:5)
+
+[2026-07-13T21:09:29.246Z] initDb FAILED: Error: Table 'rkms_rule_expectation' already exists
+    at initDb (D:\Data\Projects\Aegis Compliance\backend\src\database\connection.ts:62:30)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at start (D:\Data\Projects\Aegis Compliance\backend\src\server.ts:41:5)
+
+[2026-07-13T21:37:30.603Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:37:30.614Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:38:30.156Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:38:30.164Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:38:31.828Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:38:31.836Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:40:45.946Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:40:45.957Z] Error: Unknown column 'l.matched_text' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:74:36)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:41:57.372Z] TypeError: row.evidence_used.split is not a function
+    at D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:96:61
+    at Array.map (<anonymous>)
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:86:32)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:41:57.383Z] TypeError: row.evidence_used.split is not a function
+    at D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:96:61
+    at Array.map (<anonymous>)
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:86:32)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:42:20.725Z] TypeError: row.evidence_used.split is not a function
+    at D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:96:61
+    at Array.map (<anonymous>)
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:86:32)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:42:20.734Z] TypeError: row.evidence_used.split is not a function
+    at D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:96:61
+    at Array.map (<anonymous>)
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:86:32)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:42:24.174Z] TypeError: row.evidence_used.split is not a function
+    at D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:96:61
+    at Array.map (<anonymous>)
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:86:32)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:42:24.186Z] TypeError: row.evidence_used.split is not a function
+    at D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:96:61
+    at Array.map (<anonymous>)
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:86:32)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:43:16.662Z] Error: Unknown column 'r.name' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:129:37)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-13T21:43:16.673Z] Error: Unknown column 'r.name' in 'field list'
+    at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:129:37)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18

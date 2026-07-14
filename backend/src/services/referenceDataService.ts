@@ -23,7 +23,7 @@ export class ReferenceDataService {
   static async getDocumentTypes() {
     const pool = getDb();
     const [rows] = await pool.query<mysql.RowDataPacket[]>(`
-      SELECT dt.type_id, dt.name, dt.description, 
+      SELECT dt.type_id, dt.name, dt.description, dt.region_id,
              rddt.domain_id, rddt.is_mandatory
       FROM DOCUMENT_TYPE dt
       LEFT JOIN RKMS_Domain_Document_Type rddt ON dt.type_id = rddt.type_id
@@ -36,6 +36,7 @@ export class ReferenceDataService {
           type_id: row.type_id,
           name: row.name,
           description: row.description,
+          regionId: row.region_id,
           domains: []
         });
       }

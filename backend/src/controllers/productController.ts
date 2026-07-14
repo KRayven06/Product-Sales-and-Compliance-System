@@ -39,10 +39,49 @@ function getComplianceSummaryQuery() {
   `;
 }
 
-export const getProducts = asyncHandler(async (_req: Request, res: Response) => {
+export const getProducts = asyncHandler(async (req: any, res: Response) => {
   const pool = getDb();
+  
+  const ownerCondition = req.user ? `WHERE p.owner_id = ${mysql.escape(req.user.id)}` : `WHERE p.owner_id IS NULL`;
+
+  const getComplianceSummaryQueryWithIsolation = () => {
+    return `
+      SELECT 
+        p.product_id, 
+        ROW_NUMBER() OVER(PARTITION BY IFNULL(p.owner_id, 0) ORDER BY p.created_at, p.product_id) as display_id,
+        p.product_name, p.description, p.category, p.price, p.region_id, p.created_at,
+        r.region_name as applicable_regions,
+        COALESCE(ah.executed_rules, 0) as rule_count,
+        COALESCE(ah.failed_rules, 0) as violations_count,
+        COALESCE(cr.status, 'PENDING') as compliance_status,
+        1 as severity_level,
+        COALESCE(cr.score, 0) as score
+      FROM Product p
+      LEFT JOIN Region r ON p.region_id = r.region_id
+      LEFT JOIN (
+        SELECT cr1.product_id, cr1.status, cr1.score
+        FROM Compliance_Report cr1
+        INNER JOIN (
+            SELECT product_id, MAX(timestamp) as max_time
+            FROM Compliance_Report
+            GROUP BY product_id
+        ) cr2 ON cr1.product_id = cr2.product_id AND cr1.timestamp = cr2.max_time
+      ) cr ON p.product_id = cr.product_id
+      LEFT JOIN (
+        SELECT ah1.product_id, ah1.executed_rules, ah1.failed_rules
+        FROM COMPLIANCE_EVALUATION_TRACE ah1
+        INNER JOIN (
+            SELECT product_id, MAX(start_time) as max_time
+            FROM COMPLIANCE_EVALUATION_TRACE
+            GROUP BY product_id
+        ) ah2 ON ah1.product_id = ah2.product_id AND ah1.start_time = ah2.max_time
+      ) ah ON p.product_id = ah.product_id
+      ${ownerCondition}
+    `;
+  };
+
   const [rows] = await pool.query(`
-    WITH CS AS (${getComplianceSummaryQuery()})
+    WITH CS AS (${getComplianceSummaryQueryWithIsolation()})
     SELECT 
         CS.*,
         (SELECT COUNT(*) FROM Sale_Product sp WHERE sp.product_id = CS.product_id) as times_sold
@@ -82,7 +121,7 @@ export const getProductById = asyncHandler(async (req: Request, res: Response) =
   });
 });
 
-export const createProduct = asyncHandler(async (req: Request, res: Response) => {
+export const createProduct = asyncHandler(async (req: any, res: Response) => {
   const pool = getDb();
   const connection = await pool.getConnection();
   try {
@@ -102,6 +141,7 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
     await connection.beginTransaction();
 
     const extendedDataJson = extendedComplianceData ? JSON.stringify(extendedComplianceData) : null;
+    const ownerId = req.user ? req.user.id : null;
 
     const [result] = await connection.query<mysql.ResultSetHeader>(
       `INSERT INTO Product 
@@ -109,14 +149,14 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
        has_expiry_date, has_user_consent, stores_personal_data, has_return_policy,
        uses_ai_decision_making, tracks_user_behavior, shared_with_third_parties,
        collects_location, has_privacy_policy, uses_biometrics, automated_decision_making,
-       contains_alcohol, contains_tobacco, extended_compliance_data) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       contains_alcohol, contains_tobacco, extended_compliance_data, owner_id) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         productName, category, price, regionId || null,
         hasExpiryDate ? 1 : 0, hasUserConsent ? 1 : 0, storesPersonalData ? 1 : 0, hasReturnPolicy ? 1 : 0,
         usesAiDecisionMaking ? 1 : 0, tracksUserBehavior ? 1 : 0, sharedWithThirdParties ? 1 : 0,
         collectsLocation ? 1 : 0, hasPrivacyPolicy ? 1 : 0, usesBiometrics ? 1 : 0, automatedDecisionMaking ? 1 : 0,
-        containsAlcohol ? 1 : 0, containsTobacco ? 1 : 0, extendedDataJson
+        containsAlcohol ? 1 : 0, containsTobacco ? 1 : 0, extendedDataJson, ownerId
       ]
     );
     const productId = result.insertId;
@@ -186,21 +226,27 @@ export const createProduct = asyncHandler(async (req: Request, res: Response) =>
 
     await connection.commit();
 
-    res.json({ 
-      success: true, 
-      data: { 
-        productId, 
-        complianceScore: report.score,
-        complianceStatus: finalStatus,
-        evaluatedRules: report.evaluatedRules,
-        violations: complianceChecks,
-        recommendations: report.violations.map(v => v.recommendedFix),
-        missingDocuments: report.violations.filter(v => v.missingEvidence).map(v => v.missingEvidence),
-        reportId: reportId,
-        message: `Product created successfully. Overall Status: ${finalStatus}`,
-        compliance_checks: complianceChecks 
-      } 
-    });
+      const [cntRows] = await pool.query<mysql.RowDataPacket[]>(
+        `SELECT COUNT(*) as count FROM Product WHERE IFNULL(owner_id, 0) = IFNULL(?, 0)`, [ownerId]
+      );
+      const displayId = cntRows[0].count;
+
+      res.status(201).json({ 
+        success: true, 
+        data: { 
+          productId, 
+          displayId,
+          complianceScore: report.score,
+          complianceStatus: finalStatus,
+          evaluatedRules: report.evaluatedRules,
+          violations: complianceChecks,
+          recommendations: report.violations.map(v => v.recommendedFix),
+          missingDocuments: report.violations.filter(v => v.missingEvidence).map(v => v.missingEvidence),
+          reportId: reportId,
+          message: `Product created successfully. Overall Status: ${finalStatus}`,
+          compliance_checks: complianceChecks 
+        } 
+      });
   } catch (error: any) {
     await connection.rollback();
     throw error;
@@ -240,12 +286,19 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
       ]
     );
 
-    const [updated] = await connection.query<mysql.RowDataPacket[]>(`SELECT * FROM Product WHERE product_id = ?`, [id]);
-    if (updated.length === 0) {
+    const [rows] = await pool.query<mysql.RowDataPacket[]>(`
+      SELECT p.*,
+        (SELECT COUNT(*) FROM Product p2 
+         WHERE IFNULL(p2.owner_id, 0) = IFNULL(p.owner_id, 0) 
+         AND (p2.created_at < p.created_at OR (p2.created_at = p.created_at AND p2.product_id <= p.product_id))
+        ) as display_id
+      FROM Product p WHERE p.product_id = ?
+    `, [req.params.id]);
+    if (rows.length === 0) {
       res.status(404);
       throw new Error('Product not found');
     }
-    const productRow = updated[0];
+    const productRow = rows[0];
 
     // Link Uploaded Documents to DB (if new ones were provided) BEFORE evaluating
     const documentIds = extendedComplianceData?.documentIds || [];

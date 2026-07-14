@@ -52,10 +52,38 @@ export function Providers({ children }: { children: React.ReactNode }) {
     // Auth initialization - use sessionStorage so login is required per session
     const savedUser = sessionStorage.getItem('user')
     if (savedUser) {
-      setUser(JSON.parse(savedUser))
+      const parsedUser = JSON.parse(savedUser)
+      setUser(parsedUser)
     }
     setIsInitialized(true)
   }, [])
+
+  // Setup dynamic global fetch interceptor
+  if (typeof window !== 'undefined' && !(window as any).__fetchIntercepted) {
+    (window as any).__fetchIntercepted = true;
+    const originalFetch = window.fetch;
+    window.fetch = async (...args) => {
+      let [resource, config] = args;
+      const savedUser = sessionStorage.getItem('user');
+      let token = null;
+      if (savedUser) {
+        try { token = JSON.parse(savedUser).token; } catch (e) {}
+      }
+      
+      if (token) {
+        if (typeof resource === 'string' && resource.startsWith('/api/')) {
+          config = config || {};
+          config.headers = {
+            ...config.headers,
+            'Authorization': `Bearer ${token}`
+          };
+        } else if (resource instanceof Request && resource.url.includes('/api/')) {
+          resource.headers.set('Authorization', `Bearer ${token}`);
+        }
+      }
+      return originalFetch(resource, config);
+    };
+  }
 
   const toggleTheme = () => {
     const newTheme = theme === 'light' ? 'dark' : 'light'

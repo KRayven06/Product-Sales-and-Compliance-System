@@ -117,8 +117,10 @@ CREATE TABLE Product (
     contains_tobacco BOOLEAN DEFAULT FALSE,
     extended_compliance_data JSON,
 
+    owner_id INT DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE SET NULL
+    FOREIGN KEY (region_id) REFERENCES Region(region_id) ON DELETE SET NULL,
+    FOREIGN KEY (owner_id) REFERENCES Users(user_id) ON DELETE CASCADE
 );
 
 -- 6. Sale

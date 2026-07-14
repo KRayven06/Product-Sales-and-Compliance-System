@@ -6,7 +6,7 @@ import { getComplianceRecords, getComplianceCoverage, getExplanation, getComplia
 import { getDashboardSummary, getGraphData } from '../controllers/dashboardController';
 import { getRegions } from '../controllers/regionController';
 import { uploadDocument, upload } from '../controllers/uploadController';
-import { protect, adminOnly } from '../middlewares/authMiddleware';
+import { protect, adminOnly, optionalAuth } from '../middlewares/authMiddleware';
 import { uploadRegulationPdf, getDrafts, approveDraft, getRuleCoverage } from '../controllers/rkmsController';
 import { getDocumentMetadata, getDocumentJson, extractDocumentManual } from '../controllers/documentController';
 import { getEvaluationTrace, getRuleLogs, getOcrTrace, getTestCases, runValidationTests, runE2ETests, getVerificationDashboard, getRuleExplanation } from '../controllers/debugController';
@@ -47,27 +47,27 @@ router.get('/documents/:id/json', getDocumentJson);
 router.post('/documents/:id/extract', extractDocumentManual);
 
 // Dashboard
-router.get('/dashboard-summary', getDashboardSummary);
-router.get('/graph-data', getGraphData);
+router.get('/dashboard-summary', optionalAuth, getDashboardSummary);
+router.get('/graph-data', optionalAuth, getGraphData);
 
 // Products
-router.get('/products', getProducts);
-router.get('/product/:id', getProductById);
+router.get('/products', optionalAuth, getProducts);
+router.get('/product/:id', optionalAuth, getProductById);
 // Protect mutations (ideally these would be protected, applying it now would break the frontend unless frontend sends the token)
 // We will apply `protect` and `adminOnly` here when the frontend is ready to send the token.
 // For now, we wire the controllers directly to not break the frontend immediately while we are just refactoring.
-router.post('/product', createProduct);
-router.put('/product/:id', updateProduct);
+router.post('/product', optionalAuth, createProduct);
+router.put('/product/:id', optionalAuth, updateProduct);
 
 // Compliance
-router.get('/compliance', getComplianceRecords);
-router.get('/compliance/coverage', getComplianceCoverage);
-router.get('/compliance/explanation/:violationId', getExplanation);
-router.get('/products/:id/compliance-report', getComplianceReport);
+router.get('/compliance', optionalAuth, getComplianceRecords);
+router.get('/compliance/coverage', optionalAuth, getComplianceCoverage);
+router.get('/compliance/explanation/:violationId', optionalAuth, getExplanation);
+router.get('/products/:id/compliance-report', optionalAuth, getComplianceReport);
 
 // Sales
-router.get('/sales', getSales);
-router.post('/sale', createSale);
+router.get('/sales', optionalAuth, getSales);
+router.post('/sale', optionalAuth, createSale);
 
 // RKMS
 router.post('/rkms/ingest', uploadRegulationPdf);

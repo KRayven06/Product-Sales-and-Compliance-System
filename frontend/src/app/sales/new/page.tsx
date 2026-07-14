@@ -48,21 +48,24 @@ export default function CreateSalePage() {
   const qty = parseInt(quantity) || 0
   const totalAmount = unitPrice * qty
 
-  const getDerivedStatus = (s: string | null) => {
+  const getDerivedStatus = (s: string | null | undefined) => {
     if (!s) return 'COMPLIANT'
-    if (s.includes('NON_COMPLIANT')) return 'NON_COMPLIANT'
-    if (s.includes('PENDING')) return 'PENDING'
+    if (s === 'NON_COMPLIANT') return 'NON_COMPLIANT'
+    if (s === 'PARTIALLY_COMPLIANT') return 'PARTIALLY_COMPLIANT'
+    if (s === 'PENDING') return 'PENDING'
     return 'COMPLIANT'
   }
 
-  const selectedCompliance = complianceRecords.filter(c => c.product_id.toString() === productId && c.status === 'NON_COMPLIANT')
-  const criticalViolations = selectedCompliance.filter(c => c.severity === 'CRITICAL')
-  const highViolations = selectedCompliance.filter(c => c.severity === 'HIGH')
+  const selectedCompliance = complianceRecords.find(c => String(c?.productId) === productId)
+  const nonCompliantRules: any[] = selectedCompliance?.evaluatedRules?.filter((r: any) => r.status === 'FAIL') || []
+  const criticalViolations = nonCompliantRules.filter((r: any) => r.severity === 'CRITICAL')
+  const highViolations = nonCompliantRules.filter((r: any) => r.severity === 'HIGH')
   const hasCriticalViolations = criticalViolations.length > 0
   const hasHighViolations = highViolations.length > 0
 
   const status = getDerivedStatus(selectedProduct?.compliance_status)
   const isNonCompliant = status === 'NON_COMPLIANT'
+  const isPartiallyCompliant = status === 'PARTIALLY_COMPLIANT'
   const isPending = status === 'PENDING'
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -87,8 +90,8 @@ export default function CreateSalePage() {
 
       const data = await res.json()
       if (data.success) {
-        setSuccessMsg(`Transaction #${data.data.saleId} recorded successfully!`)
-        toastSuccess('Sale Recorded', `Transaction #${data.data.saleId} processed.`)
+        setSuccessMsg(`Transaction #${data.data.displayId || data.data.saleId} recorded successfully!`)
+        toastSuccess('Sale Recorded', `Transaction #${data.data.displayId || data.data.saleId} processed.`)
         setTimeout(() => router.push('/sales'), 1500)
       } else {
         setErrorMsg(data.error || 'Failed to process sale transaction.')
@@ -160,7 +163,7 @@ export default function CreateSalePage() {
                     <p className="text-xs mt-1 text-red-600">This product cannot be sold until the following issues are resolved:</p>
                     <ul className="list-disc ml-5 mt-2 text-xs font-semibold space-y-0.5">
                       {criticalViolations.map((v, i) => (
-                        <li key={i}>{v.regulation_name} — {v.rule_violated}</li>
+                        <li key={i}>{v.regulationName || 'Regulation'} — {v.ruleName || 'Rule'}</li>
                       ))}
                     </ul>
                   </div>
@@ -177,7 +180,7 @@ export default function CreateSalePage() {
                 </div>
               )}
 
-              {selectedCompliance.length > 0 && !hasCriticalViolations && !hasHighViolations && (
+              {nonCompliantRules.length > 0 && !hasCriticalViolations && !hasHighViolations && (
                 <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3 text-amber-700">
                   <AlertTriangle className="w-5 h-5 mt-0.5 shrink-0" />
                   <div>
@@ -282,6 +285,8 @@ export default function CreateSalePage() {
                     <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest mb-1">Status</p>
                     {isNonCompliant ? (
                       <StatusBadge status="RESTRICTED" />
+                    ) : isPartiallyCompliant ? (
+                      <StatusBadge status="WARNING" />
                     ) : isPending ? (
                       <StatusBadge status="UNDER_REVIEW" />
                     ) : (
@@ -300,20 +305,20 @@ export default function CreateSalePage() {
             <CardHeader className="bg-muted/10 border-b p-5">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Scale className="w-4 h-4 text-primary" /> Compliance Breakdown
-                {selectedCompliance.length > 0 && (
+                {nonCompliantRules.length > 0 && (
                   <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 border border-red-500/20">
-                    {selectedCompliance.length} violation{selectedCompliance.length !== 1 ? 's' : ''}
+                    {nonCompliantRules.length} violation{nonCompliantRules.length !== 1 ? 's' : ''}
                   </span>
                 )}
               </CardTitle>
             </CardHeader>
             <CardContent className="p-5">
-              {selectedCompliance.length > 0 ? (
+              {nonCompliantRules.length > 0 ? (
                 <div className="space-y-4">
-                  {selectedCompliance.map((c, idx) => (
+                  {nonCompliantRules.map((c: any, idx: number) => (
                     <div key={idx} className={`p-4 rounded-xl border ${c.severity === 'CRITICAL' ? 'border-red-500/30 bg-red-500/5' : c.severity === 'HIGH' ? 'border-orange-500/30 bg-orange-500/5' : 'border-amber-500/30 bg-amber-500/5'}`}>
                       <div className="flex items-center justify-between mb-3">
-                        <span className="font-bold text-sm text-foreground">{c.regulation_name}</span>
+                        <span className="font-bold text-sm text-foreground">{c.regulationName || 'Regulation'} - {c.ruleName || 'Rule'}</span>
                         <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
                           c.severity === 'CRITICAL' ? 'bg-red-500/10 text-red-600 border border-red-500/20' :
                           c.severity === 'HIGH' ? 'bg-orange-500/10 text-orange-600 border border-orange-500/20' :
@@ -323,30 +328,30 @@ export default function CreateSalePage() {
 
                       {/* Analyst / Critic / Judge */}
                       <div className="space-y-2">
-                        {c.analyst_findings && (
+                        {c.analystFindings && (
                           <div className="p-2.5 bg-blue-500/5 border border-blue-500/15 rounded-lg">
                             <span className="text-[10px] font-bold text-blue-600 uppercase tracking-wider">Analyst</span>
-                            <p className="text-xs text-foreground mt-0.5">{c.analyst_findings}</p>
+                            <p className="text-xs text-foreground mt-0.5">{c.analystFindings}</p>
                           </div>
                         )}
-                        {c.critic_validation && (
+                        {c.criticValidation && (
                           <div className="p-2.5 bg-amber-500/5 border border-amber-500/15 rounded-lg">
                             <span className="text-[10px] font-bold text-amber-600 uppercase tracking-wider">Critic</span>
-                            <p className="text-xs text-foreground mt-0.5">{c.critic_validation}</p>
+                            <p className="text-xs text-foreground mt-0.5">{c.criticValidation}</p>
                           </div>
                         )}
-                        {c.judge_verdict && (
+                        {c.judgeVerdict && (
                           <div className="p-2.5 bg-red-500/5 border border-red-500/15 rounded-lg">
                             <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider">Judge Verdict</span>
-                            <p className="text-xs text-foreground mt-0.5 font-medium">{c.judge_verdict}</p>
+                            <p className="text-xs text-foreground mt-0.5 font-medium">{c.judgeVerdict}</p>
                           </div>
                         )}
                       </div>
 
-                      {c.engineering_fix && (
+                      {c.engineeringFix && (
                         <div className="mt-2 p-2.5 bg-emerald-500/5 border border-emerald-500/15 rounded-lg">
                           <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Fix Required</span>
-                          <p className="text-xs text-emerald-700 mt-0.5 font-mono">{c.engineering_fix}</p>
+                          <p className="text-xs text-emerald-700 mt-0.5 font-mono">{c.engineeringFix}</p>
                         </div>
                       )}
                     </div>

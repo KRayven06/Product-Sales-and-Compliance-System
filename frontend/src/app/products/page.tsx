@@ -302,7 +302,7 @@ export default function ProductsPage() {
                     <React.Fragment key={p.product_id}>
                       <tr onClick={() => setExpandedProduct(isExpanded ? null : p.product_id)} className={`cursor-pointer transition-colors group ${isViolation ? 'bg-destructive/[0.02] hover:bg-destructive/[0.05]' : 'hover:bg-muted/30'}`}>
                         <td className="px-6 py-4">
-                          <div className="text-xs text-muted-foreground font-medium">#{p.product_id}</div>
+                          <div className="text-xs text-muted-foreground font-medium">#{p.display_id || p.product_id}</div>
                         </td>
                         <td className="px-6 py-4">
                           <div className="text-sm font-medium text-foreground">{new Date(p.created_at).toLocaleDateString()}</div>

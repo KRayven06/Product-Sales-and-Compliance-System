@@ -200,7 +200,7 @@ export default function SalesHistoryPage() {
                 ))
               ) : filtered.map((s, idx) => (
                 <tr key={`${s.sale_id}-${idx}`} className="hover:bg-muted/30 transition-colors">
-                  <td className="px-6 py-4 font-mono font-medium text-muted-foreground text-xs">#{s.sale_id}</td>
+                  <td className="px-6 py-4 font-mono font-medium text-muted-foreground text-xs">#{s.display_id || s.sale_id}</td>
                   <td className="px-6 py-4">
                     <div className="font-medium text-foreground">{new Date(s.sale_date).toLocaleDateString()}</div>
                   </td>

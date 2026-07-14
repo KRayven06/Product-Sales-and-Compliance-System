@@ -124,3 +124,295 @@
 [2026-07-14T20:09:21.145Z] Error: Invalid email or password
     at D:\Data\Projects\Aegis Compliance\backend\src\controllers\authController.ts:26:11
     at processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+[2026-07-14T20:13:54.934Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:13:55.017Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:13:58.749Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:13:58.784Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:15.263Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:15.325Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:18.410Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:18.448Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:19.441Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:19.471Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:21.420Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:21.453Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:23.015Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:23.044Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:25.480Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:25.511Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:31.652Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:14:31.674Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:15:14.942Z] Error: Unknown column 'owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:31:33
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:15:14.955Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:15:15.033Z] Error: Unknown column 'owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:31:33
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:15:15.041Z] Error: Unknown column 'p.owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:81:29
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:15:15.072Z] Error: Unknown column 'owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:31:33
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:15:15.117Z] Error: Unknown column 'owner_id' in 'where clause'
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:31:33
+    at D:\Data\Projects\Aegis Compliance\backend\src\utils\asyncHandler.ts:4:19
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at optionalAuth (D:\Data\Projects\Aegis Compliance\backend\src\middlewares\authMiddleware.ts:59:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at next (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:149:13)
+    at Route.dispatch (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\route.js:119:3)
+    at Layer.handle [as handle_request] (D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\layer.js:95:5)
+    at D:\Data\Projects\Aegis Compliance\backend\node_modules\express\lib\router\index.js:284:15
+
+[2026-07-14T20:16:57.445Z] Error: Invalid email or password
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\authController.ts:26:11
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)

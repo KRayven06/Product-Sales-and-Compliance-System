@@ -41,3 +41,20 @@ export const adminOnly = (req: AuthRequest, res: Response, next: NextFunction) =
     return next(new Error('Not authorized as an admin'));
   }
 };
+
+export const optionalAuth = (req: AuthRequest, res: Response, next: NextFunction) => {
+  let token;
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer')) {
+    token = req.headers.authorization.split(' ')[1];
+  }
+
+  if (token) {
+    try {
+      const decoded = jwt.verify(token, JWT_SECRET) as any;
+      req.user = decoded;
+    } catch (error) {
+      // It's optional, so don't throw an error
+    }
+  }
+  next();
+};

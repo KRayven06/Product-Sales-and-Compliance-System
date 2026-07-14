@@ -1,5 +1,6 @@
 export interface ComplianceReportDTO {
   productId: number;
+  productDisplayId?: number;
   productName: string;
   reportId: number;
   executiveSummary: ExecutiveSummaryDTO;

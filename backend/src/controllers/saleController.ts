@@ -46,8 +46,11 @@ function getComplianceSummaryQuery() {
   `;
 }
 
-export const getSales = asyncHandler(async (_req: Request, res: Response) => {
+export const getSales = asyncHandler(async (req: any, res: Response) => {
   const pool = getDb();
+  // Guest sees all seeded sales (handled by CS filtering products by owner_id IS NULL)
+  const ownerCondition = req.user ? `WHERE s.user_id = ${mysql.escape(req.user.id)}` : ``;
+
   const [rows] = await pool.query(`
     WITH CS AS (${getComplianceSummaryQuery()})
     SELECT 
@@ -58,7 +61,8 @@ export const getSales = asyncHandler(async (_req: Request, res: Response) => {
         r.region_name as sale_region,
         CS.product_name as product_name,
         CS.category as category,
-        sp.quantity as quantity,
+        CS.compliance_status,
+        CS.severity_level,
         CASE
           WHEN CS.severity_level = 4 THEN 'FAILED'
           WHEN CS.severity_level IN (3, 2) THEN 'SUCCESS_WITH_WARNING'
@@ -70,6 +74,7 @@ export const getSales = asyncHandler(async (_req: Request, res: Response) => {
     JOIN Region r ON s.region_id = r.region_id
     JOIN Sale_Product sp ON s.sale_id = sp.sale_id
     JOIN CS ON sp.product_id = CS.product_id
+    ${ownerCondition}
     ORDER BY s.sale_date DESC, s.sale_id DESC
   `);
   res.json({ success: true, data: rows });
@@ -137,11 +142,16 @@ export const createSale = asyncHandler(async (req: Request, res: Response) => {
 
     await connection.commit();
     
+    const [cntRows] = await connection.query<mysql.RowDataPacket[]>(
+      `SELECT COUNT(*) as count FROM Sale WHERE IFNULL(user_id, 0) = IFNULL(?, 0)`, [userId]
+    );
+    const displayId = cntRows[0].count;
+
     let saleMessage = 'Sale recorded successfully (SUCCESS)';
     if (hasWarning) saleMessage = 'Sale recorded successfully (SUCCESS_WITH_WARNING)';
     else if (isPending) saleMessage = 'Sale recorded successfully (UNDER_REVIEW)';
 
-    res.json({ success: true, data: { saleId, message: saleMessage } });
+    res.json({ success: true, data: { saleId, displayId, message: saleMessage } });
 
   } catch (error: any) {
     await connection.rollback();

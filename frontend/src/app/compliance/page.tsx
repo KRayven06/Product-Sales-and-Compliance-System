@@ -123,6 +123,7 @@ export default function ComplianceCenter() {
       const failedRules = c.evaluatedRules?.filter((r: any) => r.status === 'FAIL') || [];
       return {
         product_id: c.productId,
+        product_display_id: c.productDisplayId,
         product_name: c.productName,
         status: c.executiveSummary.status,
         check_date: c.executiveSummary.timestamp,
@@ -403,7 +404,7 @@ export default function ComplianceCenter() {
                       className={`cursor-pointer transition-colors group ${isCritical ? 'bg-destructive/[0.03] hover:bg-destructive/[0.06]' : isViolation ? 'bg-destructive/[0.01] hover:bg-destructive/[0.03]' : 'hover:bg-muted/30'}`}
                     >
                       <td className="px-6 py-4">
-                        <div className="text-xs text-muted-foreground font-medium">#{p.product_id}</div>
+                        <div className="text-xs text-muted-foreground font-medium">#{p.product_display_id || p.product_id}</div>
                       </td>
                       <td className="px-6 py-4">
                         <div className="text-sm font-medium text-foreground">{new Date(p.check_date).toLocaleDateString()}</div>

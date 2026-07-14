@@ -27,7 +27,8 @@ export const getComplianceRecords = asyncHandler(async (req: Request, res: Respo
   const { status, severity, search } = req.query;
   
   // 1. Fetch all product IDs
-  const [products] = await pool.query<mysql.RowDataPacket[]>('SELECT product_id FROM Product ORDER BY created_at DESC');
+  const ownerCondition = (req as any).user ? `WHERE owner_id = ${mysql.escape((req as any).user.id)}` : `WHERE owner_id IS NULL`;
+  const [products] = await pool.query<mysql.RowDataPacket[]>(`SELECT product_id FROM Product ${ownerCondition} ORDER BY created_at DESC`);
   
   // 2. Fetch full ComplianceReportDTO for each product
   const reports = await Promise.all(

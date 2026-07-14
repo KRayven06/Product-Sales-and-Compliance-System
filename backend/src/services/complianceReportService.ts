@@ -18,7 +18,12 @@ export class ComplianceReportService {
 
     // 1. Fetch Product and Latest Report
     const [productRows] = await pool.query<mysql.RowDataPacket[]>(
-      `SELECT product_id, product_name FROM Product WHERE product_id = ?`, 
+      `SELECT p.*,
+        (SELECT COUNT(*) FROM Product p2 
+         WHERE IFNULL(p2.owner_id, 0) = IFNULL(p.owner_id, 0) 
+         AND (p2.created_at < p.created_at OR (p2.created_at = p.created_at AND p2.product_id <= p.product_id))
+        ) as display_id
+       FROM Product p WHERE p.product_id = ?`, 
       [productId]
     );
     
@@ -34,6 +39,7 @@ export class ComplianceReportService {
       // Return empty report structure if no report exists
       return {
         productId: product.product_id,
+        productDisplayId: product.display_id,
         productName: product.product_name,
         reportId: 0,
         executiveSummary: {
@@ -293,6 +299,7 @@ export class ComplianceReportService {
 
     const finalReport: ComplianceReportDTO = {
       productId: product.product_id,
+      productDisplayId: product.display_id,
       productName: product.product_name,
       reportId: report.report_id,
       executiveSummary,

@@ -416,3 +416,6 @@
 [2026-07-14T20:16:57.445Z] Error: Invalid email or password
     at D:\Data\Projects\Aegis Compliance\backend\src\controllers\authController.ts:26:11
     at processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+[2026-07-14T21:11:00.939Z] Error: Invalid email or password
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\authController.ts:48:11

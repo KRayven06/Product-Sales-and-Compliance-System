@@ -23,112 +23,36 @@ export const getComplianceReport = asyncHandler(async (req: Request, res: Respon
 });
 
 export const getComplianceRecords = asyncHandler(async (req: Request, res: Response) => {
-  const { status, severity, search } = req.query;
   const pool = getDb();
+  const { status, severity, search } = req.query;
   
-  // Fetch compliance reports with product info
-  const [reportsRows] = await pool.query<mysql.RowDataPacket[]>(`
-    SELECT 
-      cr.report_id, cr.status, cr.score, cr.timestamp,
-      p.product_id, p.product_name, p.category, p.region_id
-    FROM Compliance_Report cr
-    JOIN Product p ON cr.product_id = p.product_id
-    ORDER BY cr.timestamp DESC
-  `);
+  // 1. Fetch all product IDs
+  const [products] = await pool.query<mysql.RowDataPacket[]>('SELECT product_id FROM Product ORDER BY created_at DESC');
   
-  let records: any[] = [];
+  // 2. Fetch full ComplianceReportDTO for each product
+  const reports = await Promise.all(
+    products.map((p: any) => ComplianceReportService.getComplianceReport(p.product_id))
+  );
 
-  for (const report of reportsRows) {
-    if (report.status === 'NON_COMPLIANT' || report.status === 'PARTIALLY_COMPLIANT') {
-      const [violations] = await pool.query<mysql.RowDataPacket[]>(`
-        SELECT 
-          v.reason, v.missing_evidence,
-          r.rule_name, r.severity, c.clause_number as legal_reference, r.recommendation as recommended_fix,
-          reg.name as regulation_name
-        FROM Violation v
-        JOIN RKMS_Rule r ON v.rule_id = r.rule_id
-        JOIN RKMS_Requirement req ON r.req_id = req.req_id
-        JOIN RKMS_Clause c ON req.clause_id = c.clause_id
-        JOIN RKMS_Section s ON c.section_id = s.section_id
-        JOIN RKMS_Regulation_Version rv ON s.version_id = rv.version_id
-        JOIN RKMS_Regulation reg ON rv.regulation_id = reg.regulation_id
-        WHERE v.report_id = ?
-      `, [report.report_id]);
+  // 3. Filter the reports based on query parameters
+  let filteredReports = reports.filter((r): r is NonNullable<typeof r> => r !== null);
 
-      violations.forEach((v: any, index: number) => {
-        records.push({
-          compliance_id: `comp-${report.product_id}-${index}`,
-          product_id: report.product_id,
-          product_name: report.product_name,
-          regulation_name: v.regulation_name,
-          rule_name: v.rule_name,
-          status: report.status,
-          check_date: report.timestamp,
-          rule_violated: v.missing_evidence || v.reason,
-          description: v.reason,
-          severity: v.severity,
-          engineering_fix: v.recommended_fix,
-          citation: v.legal_reference,
-          analyst_findings: v.missing_evidence || 'No specific evidence provided.',
-          critic_validation: `Validated against ${v.regulation_name}. Product lacks necessary requirements.`,
-          judge_verdict: `Violation confirmed: ${v.reason}`,
-          confidence_score: report.score
-        });
-      });
-    } else {
-      records.push({
-        compliance_id: `comp-${report.product_id}-ok`,
-        product_id: report.product_id,
-        product_name: report.product_name,
-        regulation_name: 'All Applicable Regulations',
-        rule_name: 'Clearance',
-        status: report.status,
-        check_date: report.timestamp,
-        rule_violated: 'No violations detected.',
-        description: 'System automatically verified all active compliance policies.',
-        severity: 'NONE',
-        engineering_fix: null,
-        citation: null
-      });
-    }
+  if (status && status !== 'ALL') {
+    filteredReports = filteredReports.filter(r => r.executiveSummary.status === status);
   }
 
-  // Include products that don't have a report yet as PENDING
-  const [pendingProducts] = await pool.query<mysql.RowDataPacket[]>(`
-    SELECT p.product_id, p.product_name, p.created_at
-    FROM Product p
-    LEFT JOIN Compliance_Report cr ON p.product_id = cr.product_id
-    WHERE cr.report_id IS NULL
-  `);
-
-  pendingProducts.forEach((p: any) => {
-    records.push({
-      compliance_id: `comp-${p.product_id}-pending`,
-      product_id: p.product_id,
-      product_name: p.product_name,
-      regulation_name: 'Pending Analysis',
-      rule_name: 'Pending',
-      status: 'PENDING',
-      check_date: p.created_at,
-      rule_violated: 'Pending',
-      description: 'Pending',
-      severity: 'NONE'
-    });
-  });
-  
-  if (status && status !== 'ALL') records = records.filter(r => r.status === status);
-  if (severity && severity !== 'ALL') records = records.filter(r => r.severity === severity);
   if (search) {
     const s = (search as string).toLowerCase();
-    records = records.filter(r => 
-      r.product_name.toLowerCase().includes(s) || 
-      (r.regulation_name && r.regulation_name.toLowerCase().includes(s)) ||
-      (r.rule_name && r.rule_name.toLowerCase().includes(s))
+    filteredReports = filteredReports.filter(r => 
+      r.productName.toLowerCase().includes(s) || 
+      r.evaluatedRules.some(rule => rule.ruleName.toLowerCase().includes(s) || rule.regulationName.toLowerCase().includes(s)) ||
+      r.applicableRegulations.some(reg => reg.regulationName.toLowerCase().includes(s))
     );
   }
-  
-  res.json({ success: true,    data: records
-  });
+
+  // Note: the frontend previously relied on a flattened list of violations.
+  // With SSOT, we return the unified DTO array. The frontend should be updated to consume this array.
+  res.json({ success: true, data: filteredReports });
 });
 
 export const getExplanation = asyncHandler(async (req: Request, res: Response) => {

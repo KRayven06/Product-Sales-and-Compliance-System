@@ -122,6 +122,7 @@ export default function ProductsPage() {
 
   const getDerivedStatus = (s: string) => {
     if (!s) return 'COMPLIANT'
+    if (s.includes('PARTIALLY_COMPLIANT')) return 'PARTIALLY_COMPLIANT'
     if (s.includes('NON_COMPLIANT')) return 'NON_COMPLIANT'
     if (s.includes('PENDING')) return 'PENDING'
     return 'COMPLIANT'
@@ -186,12 +187,13 @@ export default function ProductsPage() {
         </div>
 
         {/* STAT CARDS */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           {[
             { label: 'Total Products', value: products.length, icon: <Package className="w-4 h-4 text-muted-foreground" /> },
-            { label: 'Compliant', value: compliantCount, icon: <ShieldCheck className="w-4 h-4 text-success" /> },
-            { label: 'Violations', value: nonCompliantCount, icon: <ShieldAlert className="w-4 h-4 text-destructive" />, valColor: nonCompliantCount > 0 ? 'text-destructive' : '' },
-            { label: 'Regions', value: regions.length, icon: <Tag className="w-4 h-4 text-muted-foreground" /> },
+            { label: 'Compliant', value: products.filter(p => getDerivedStatus(p.compliance_status) === 'COMPLIANT').length, icon: <ShieldCheck className="w-4 h-4 text-success" /> },
+            { label: 'Partial', value: products.filter(p => getDerivedStatus(p.compliance_status) === 'PARTIALLY_COMPLIANT').length, icon: <ShieldAlert className="w-4 h-4 text-warning" /> },
+            { label: 'Non-Compliant', value: products.filter(p => getDerivedStatus(p.compliance_status) === 'NON_COMPLIANT').length, icon: <ShieldAlert className="w-4 h-4 text-destructive" />, valColor: 'text-destructive' },
+            { label: 'Pending', value: products.filter(p => getDerivedStatus(p.compliance_status) === 'PENDING').length, icon: <Clock className="w-4 h-4 text-muted-foreground" /> },
           ].map((stat, i) => (
             <Card key={i} className="bg-surface shadow-sm border-border overflow-hidden hover:-translate-y-0.5 transition-transform duration-200">
               <CardContent className="p-4 flex items-center justify-between">
@@ -249,17 +251,15 @@ export default function ProductsPage() {
                 </SelectContent>
               </Select>
               <Select value={filterCompliance} onValueChange={setFilterCompliance}>
-                <SelectTrigger className="w-[160px] h-9">
-                  <div className="flex items-center gap-2 text-muted-foreground">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    <SelectValue placeholder="All Status" />
-                  </div>
+                <SelectTrigger className="w-[140px] h-9 text-xs bg-surface border-input text-foreground">
+                  <SelectValue placeholder="Status" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="bg-surface border-border">
                   <SelectItem value="ALL">All Status</SelectItem>
-                  <SelectItem value="COMPLIANT"><div className="flex items-center gap-2"><SemanticIndicator status="COMPLIANT" /> Compliant</div></SelectItem>
-                  <SelectItem value="PENDING"><div className="flex items-center gap-2"><SemanticIndicator status="PENDING" /> Pending</div></SelectItem>
-                  <SelectItem value="NON_COMPLIANT"><div className="flex items-center gap-2"><SemanticIndicator status="NON_COMPLIANT" /> Non-Compliant</div></SelectItem>
+                  <SelectItem value="COMPLIANT">Compliant</SelectItem>
+                  <SelectItem value="PARTIALLY_COMPLIANT">Partially Compliant</SelectItem>
+                  <SelectItem value="NON_COMPLIANT">Non Compliant</SelectItem>
+                  <SelectItem value="PENDING">Pending</SelectItem>
                 </SelectContent>
               </Select>
             </div>

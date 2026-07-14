@@ -9,6 +9,7 @@ import {
   TimelineEventDTO, 
   CaseDTO 
 } from '../models/complianceReportDTO';
+import { validateComplianceReport } from '../utils/complianceValidator';
 
 export class ComplianceReportService {
   
@@ -79,7 +80,9 @@ export class ComplianceReportService {
         JOIN RKMS_Rule r ON l.rule_id = r.rule_id
         JOIN RKMS_Requirement req ON r.req_id = req.req_id
         JOIN RKMS_Clause c ON req.clause_id = c.clause_id
-        JOIN RKMS_Regulation reg ON l.regulation_id = reg.regulation_id
+        JOIN RKMS_Section s ON c.section_id = s.section_id
+        JOIN RKMS_Regulation_Version rv ON s.version_id = rv.version_id
+        JOIN RKMS_Regulation reg ON rv.regulation_id = reg.regulation_id
         WHERE l.evaluation_id = ?
       `, [evaluationId]);
 
@@ -129,8 +132,8 @@ export class ComplianceReportService {
        const [regRows] = await pool.query<mysql.RowDataPacket[]>(`
          SELECT DISTINCT reg.name as regulationName, v.version_string as version, r.region_name as regionName, d.name as domainName, v.effective_date as effectiveDate, v.status
          FROM RULE_EXECUTION_LOG l
-         JOIN RKMS_Regulation reg ON l.regulation_id = reg.regulation_id
          JOIN RKMS_Regulation_Version v ON l.version_id = v.version_id
+         JOIN RKMS_Regulation reg ON v.regulation_id = reg.regulation_id
          JOIN Region r ON reg.region_id = r.region_id
          JOIN RKMS_Domain d ON reg.domain_id = d.domain_id
          WHERE l.evaluation_id = ?
@@ -288,7 +291,7 @@ export class ComplianceReportService {
       version: '1.0' // Assuming v1.0 engine
     };
 
-    return {
+    const finalReport: ComplianceReportDTO = {
       productId: product.product_id,
       productName: product.product_name,
       reportId: report.report_id,
@@ -299,5 +302,17 @@ export class ComplianceReportService {
       timeline,
       cases
     };
+
+    // Run structural and semantic validation on the generated DTO before returning
+    try {
+      validateComplianceReport(finalReport);
+    } catch (e: any) {
+      console.error(`[VALIDATION FAILED] ComplianceReportDTO validation failed for product ${productId}:`, e.message);
+      // In a strict SSOT environment, we could throw here. 
+      // For now, we will log the error so the frontend still receives it, but we prepend a warning string.
+      finalReport.executiveSummary.status = 'DATA_INTEGRITY_ERROR';
+    }
+
+    return finalReport;
   }
 }

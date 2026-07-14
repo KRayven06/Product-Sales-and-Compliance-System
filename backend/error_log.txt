@@ -100,3 +100,18 @@
     at ComplianceReportService.getComplianceReport (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceReportService.ts:129:37)
     at processTicksAndRejections (node:internal/process/task_queues:103:5)
     at D:\Data\Projects\Aegis Compliance\backend\src\controllers\complianceController.ts:16:18
+
+[2026-07-14T14:37:27.436Z] ReferenceError: evidenceUsedArr is not defined
+    at evaluateCompliance (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceService.ts:672:28)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:143:69
+
+[2026-07-14T14:37:52.274Z] ReferenceError: evidenceUsedArr is not defined
+    at evaluateCompliance (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceService.ts:672:28)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:143:69
+
+[2026-07-14T14:38:19.931Z] ReferenceError: evidenceUsedArr is not defined
+    at evaluateCompliance (D:\Data\Projects\Aegis Compliance\backend\src\services\complianceService.ts:672:28)
+    at processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at D:\Data\Projects\Aegis Compliance\backend\src\controllers\productController.ts:143:69

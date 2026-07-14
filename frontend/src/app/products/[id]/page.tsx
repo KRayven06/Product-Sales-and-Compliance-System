@@ -7,13 +7,14 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Package, ArrowLeft, Loader2, ShieldCheck, ShieldAlert, AlertTriangle, Zap, Scale, CheckCircle2, XCircle, Clock, FileText, Wrench, UploadCloud } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ComplianceDashboard } from "@/components/compliance/ComplianceDashboard"
+import { ComplianceReportDTO } from '@/types/complianceReport'
 
 export default function ProductDetailPage() {
   const params = useParams()
   const productId = params.id as string
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [data, setData] = useState<any>(null)
+  const [data, setData] = useState<{ product: any, report: ComplianceReportDTO } | null>(null)
   const [activeTab, setActiveTab] = useState('overview')
 
   const fetchData = async () => {
@@ -51,7 +52,9 @@ export default function ProductDetailPage() {
     <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-10 h-10 text-primary animate-spin" /></div>
   )
 
-  const { product, report, summary } = data
+  const { product, report } = data
+  const summary = report.executiveSummary
+  
   const statusColor = summary.status === 'NON_COMPLIANT' ? 'red' : summary.status === 'PARTIALLY_COMPLIANT' ? 'amber' : summary.status === 'PENDING' ? 'slate' : 'emerald'
   const StatusIcon = summary.status === 'NON_COMPLIANT' ? ShieldAlert : summary.status === 'PARTIALLY_COMPLIANT' ? AlertTriangle : ShieldCheck
 
@@ -59,10 +62,11 @@ export default function ProductDetailPage() {
     ? JSON.parse(product.extended_compliance_data || '{}')
     : (product.extended_compliance_data || {})
 
-  const documents = extData.documents || []
-  const businessKeys = Object.keys(extData).filter(k => k !== 'documents' && k !== 'complianceReport')
+  const businessKeys = Object.keys(extData).filter(k => k !== 'documents' && k !== 'complianceReport' && k !== 'analysisHistory')
 
-  const violations = report?.violations || []
+  const documents = report.documents || []
+  const violations = report.evaluatedRules.filter(r => r.status === 'FAIL') || []
+  const applicableRegs = report.applicableRegulations?.map(r => r.regulationName) || []
 
   return (
     <div className="container mx-auto max-w-6xl space-y-6">
@@ -87,15 +91,15 @@ export default function ProductDetailPage() {
           <div className="flex-1">
             <div className="flex items-center gap-3 mb-1">
               <span className={`text-lg font-black text-${statusColor}-600 uppercase`}>{summary.status.replace('_', ' ')}</span>
-              {report && (
+              {summary.status !== 'PENDING' && summary.failedCount > 0 && (
                 <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full bg-${statusColor}-500/10 text-${statusColor}-600 border border-${statusColor}-500/20`}>
-                  {summary.totalViolations} Violation{summary.totalViolations !== 1 ? 's' : ''}
+                  {summary.failedCount} Violation{summary.failedCount !== 1 ? 's' : ''}
                 </span>
               )}
             </div>
             <p className="text-sm text-muted-foreground">
-              {report ? (
-                <>Overall Compliance Score: <strong className={`text-${statusColor}-600`}>{summary.confidenceScore}/100</strong></>
+              {summary.status !== 'PENDING' ? (
+                <>Overall Compliance Score: <strong className={`text-${statusColor}-600`}>{summary.score}/100</strong></>
               ) : (
                 <>Compliance Analysis Pending</>
               )}
@@ -107,7 +111,7 @@ export default function ProductDetailPage() {
           <div className="text-right hidden md:block">
             <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Applicable Regulations</p>
             <p className="text-sm font-semibold text-foreground mt-1">
-              {report?.applicableRegulations?.join(', ') || 'None Detected'}
+              {applicableRegs.length > 0 ? applicableRegs.join(', ') : 'None Detected'}
             </p>
           </div>
         </CardContent>
@@ -150,133 +154,128 @@ export default function ProductDetailPage() {
             </CardContent>
           </Card>
 
-          <Card className="bg-card shadow-sm border-border overflow-hidden">
-            <CardHeader className="bg-muted/10 border-b py-4">
-              <CardTitle className="text-sm flex items-center gap-2"><UploadCloud className="w-4 h-4 text-primary" /> Uploaded Documents</CardTitle>
-            </CardHeader>
-            <CardContent className="p-4 space-y-2">
-              {documents.length > 0 ? documents.map((doc: string) => (
-                <div key={doc} className="flex items-center gap-2 py-2 px-3 rounded-lg bg-muted/10 text-sm font-medium">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                  {doc}
-                </div>
-              )) : (
-                <div className="flex items-center gap-2 py-2 px-3 rounded-lg bg-red-500/10 text-sm font-medium text-red-600">
-                  <XCircle className="w-4 h-4 shrink-0" />
-                  No documents attached
-                </div>
-              )}
-            </CardContent>
-          </Card>
+          {/* Conditional Rendering: Only render if we have evaluated something and documents might be expected */}
+          {summary.status !== 'PENDING' && documents.length > 0 && (
+            <Card className="bg-card shadow-sm border-border overflow-hidden">
+              <CardHeader className="bg-muted/10 border-b py-4">
+                <CardTitle className="text-sm flex items-center gap-2"><UploadCloud className="w-4 h-4 text-primary" /> Evidence Collected</CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 space-y-2">
+                {documents.map((doc: any, i: number) => (
+                  <div key={i} className="flex flex-col py-2 px-3 rounded-lg bg-muted/10">
+                    <div className="flex items-center gap-2 text-sm font-medium">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
+                      {doc.documentType.replace(/_/g, ' ')}
+                    </div>
+                    {doc.documentName && <p className="text-xs text-muted-foreground mt-1 ml-6">{doc.documentName}</p>}
+                  </div>
+                ))}
+              </CardContent>
+            </Card>
+          )}
         </div>
 
-        {/* RIGHT: COMPLIANCE ANALYSIS (2 cols) */}
+        {/* RIGHT: COMPLIANCE ANALYSIS */}
         <div className="lg:col-span-2 space-y-6">
-          <Card className="bg-card shadow-sm border-border overflow-hidden">
-            <CardHeader className="bg-muted/10 border-b py-4">
-              <CardTitle className="text-sm flex items-center gap-2">
-                <Scale className="w-4 h-4 text-primary" /> Compliance Analysis Breakdown
-                {violations.length > 0 && (
-                  <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 border border-red-500/20">
-                    {violations.length} violation{violations.length !== 1 ? 's' : ''}
-                  </span>
-                )}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="p-5">
-              {violations.length > 0 ? (
-                <div className="space-y-5">
-                  {violations.map((v: any, idx: number) => (
-                    <div key={idx} className={`p-5 rounded-xl border-2 ${v.severity === 'CRITICAL' ? 'border-red-500/30 bg-red-500/[0.03]' : 'border-amber-500/30 bg-amber-500/[0.03]'}`}>
-                      <div className="flex items-center justify-between mb-4">
-                        <div>
-                          <span className="font-black text-base text-foreground">{v.regulationName}</span>
-                        </div>
-                        <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${
-                          v.severity === 'CRITICAL' ? 'bg-red-500/10 text-red-600 border border-red-500/20' : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
-                        }`}>{v.severity}</span>
-                      </div>
-
-                      <div className="space-y-3">
-                        <div className="p-3 bg-red-500/5 border border-red-500/15 rounded-lg">
-                          <div className="flex items-center gap-1.5 mb-1">
-                            <ShieldAlert className="w-3 h-3 text-red-500" />
-                            <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider">Violation Details</span>
+          {summary.status !== 'PENDING' && (
+            <Card className="bg-card shadow-sm border-border overflow-hidden">
+              <CardHeader className="bg-muted/10 border-b py-4">
+                <CardTitle className="text-sm flex items-center gap-2">
+                  <Scale className="w-4 h-4 text-primary" /> Compliance Analysis Breakdown
+                  {violations.length > 0 && (
+                    <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded-full bg-red-500/10 text-red-500 border border-red-500/20">
+                      {violations.length} violation{violations.length !== 1 ? 's' : ''}
+                    </span>
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-5">
+                {violations.length > 0 ? (
+                  <div className="space-y-5">
+                    {violations.map((v: any, idx: number) => (
+                      <div key={idx} className={`p-5 rounded-xl border-2 ${v.severity === 'CRITICAL' ? 'border-red-500/30 bg-red-500/[0.03]' : 'border-amber-500/30 bg-amber-500/[0.03]'}`}>
+                        <div className="flex items-center justify-between mb-4">
+                          <div>
+                            <span className="font-black text-base text-foreground">{v.regulationName}</span>
                           </div>
-                          <p className="text-sm text-foreground font-medium">{v.description}</p>
-                          {v.missingEvidence && (
-                            <p className="mt-2 text-xs font-mono text-red-700 bg-red-500/10 p-1.5 rounded">{v.missingEvidence}</p>
+                          <span className={`text-[10px] font-bold uppercase px-2.5 py-1 rounded-full ${
+                            v.severity === 'CRITICAL' ? 'bg-red-500/10 text-red-600 border border-red-500/20' : 'bg-amber-500/10 text-amber-600 border border-amber-500/20'
+                          }`}>{v.severity}</span>
+                        </div>
+
+                        <div className="space-y-3">
+                          <div className="p-3 bg-red-500/5 border border-red-500/15 rounded-lg">
+                            <div className="flex items-center gap-1.5 mb-1">
+                              <ShieldAlert className="w-3 h-3 text-red-500" />
+                              <span className="text-[10px] font-bold text-red-600 uppercase tracking-wider">Violation Details</span>
+                            </div>
+                            <p className="text-sm text-foreground font-medium">{v.reason}</p>
+                            {v.traceability?.actualValue && (
+                              <p className="mt-2 text-xs font-mono text-red-700 bg-red-500/10 p-1.5 rounded">{v.traceability.actualValue}</p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Citation + Fix */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
+                          {v.recommendation && (
+                            <div className="p-3 bg-emerald-500/5 border border-emerald-500/15 rounded-lg">
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <Wrench className="w-3 h-3 text-emerald-500" />
+                                <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Required Action</span>
+                              </div>
+                              <p className="text-xs font-medium text-emerald-700">{v.recommendation}</p>
+                            </div>
+                          )}
+
+                          {v.traceability?.clauseNumber && (
+                            <div className="p-3 bg-muted/30 rounded-lg border-l-2 border-primary">
+                              <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Legal Reference</span>
+                              <p className="text-xs italic text-foreground mt-1">Clause {v.traceability.clauseNumber}</p>
+                              {v.traceability.requirementName && <p className="text-[10px] text-muted-foreground mt-1">{v.traceability.requirementName}</p>}
+                            </div>
                           )}
                         </div>
                       </div>
-
-                      {/* Citation + Fix */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-                        <div className="p-3 bg-emerald-500/5 border border-emerald-500/15 rounded-lg">
-                          <div className="flex items-center gap-1.5 mb-1">
-                            <Wrench className="w-3 h-3 text-emerald-500" />
-                            <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-wider">Required Action</span>
-                          </div>
-                          <p className="text-xs font-medium text-emerald-700">{v.recommendedFix}</p>
-                        </div>
-
-                        {v.legalReference && (
-                          <div className="p-3 bg-muted/30 rounded-lg border-l-2 border-primary">
-                            <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">Legal Reference</span>
-                            <p className="text-xs italic text-foreground mt-1">{v.legalReference}</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="text-center py-12">
-                  <ShieldCheck className="w-12 h-12 mx-auto mb-3 text-emerald-400" />
-                  <p className="font-bold text-emerald-600">Fully Compliant</p>
-                  <p className="text-xs text-muted-foreground mt-1">No regulatory violations detected. Product is authorized for all applicable jurisdictions.</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-12">
+                    <ShieldCheck className="w-12 h-12 mx-auto mb-3 text-emerald-400" />
+                    <p className="font-bold text-emerald-600">Fully Compliant</p>
+                    <p className="text-xs text-muted-foreground mt-1">No regulatory violations detected. Product is authorized for all applicable jurisdictions.</p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
+      
       {/* ANALYSIS HISTORY */}
-      {extData.analysisHistory && extData.analysisHistory.length > 0 && (
+      {report.timeline && report.timeline.length > 0 && (
         <Card className="bg-card shadow-sm border-border overflow-hidden">
           <CardHeader className="bg-muted/10 border-b py-4">
-            <CardTitle className="text-sm flex items-center gap-2"><Clock className="w-4 h-4 text-primary" /> Analysis History</CardTitle>
+            <CardTitle className="text-sm flex items-center gap-2"><Clock className="w-4 h-4 text-primary" /> Timeline & Events</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <div className="overflow-x-auto">
               <table className="w-full text-sm text-left">
                 <thead className="text-xs text-muted-foreground bg-muted/5 border-b">
                   <tr>
-                    <th className="px-4 py-3 font-semibold">Run Date</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold">Score</th>
-                    <th className="px-4 py-3 font-semibold">Violations</th>
-                    <th className="px-4 py-3 font-semibold">Documents Evaluated</th>
+                    <th className="px-4 py-3 font-semibold">Date</th>
+                    <th className="px-4 py-3 font-semibold">Type</th>
+                    <th className="px-4 py-3 font-semibold">Title</th>
+                    <th className="px-4 py-3 font-semibold">Description</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {[...extData.analysisHistory].reverse().map((historyItem: any, idx: number) => (
+                  {[...report.timeline].map((historyItem: any, idx: number) => (
                     <tr key={idx} className="hover:bg-muted/5">
-                      <td className="px-4 py-3 whitespace-nowrap">{new Date(historyItem.timestamp).toLocaleString()}</td>
-                      <td className="px-4 py-3 font-medium">
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase
-                          ${historyItem.status === 'COMPLIANT' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 
-                            historyItem.status === 'NON_COMPLIANT' ? 'bg-red-500/10 text-red-600 border border-red-500/20' : 
-                            historyItem.status === 'PARTIALLY_COMPLIANT' ? 'bg-amber-500/10 text-amber-600 border border-amber-500/20' : 
-                            'bg-slate-500/10 text-slate-600 border border-slate-500/20'}`}>
-                          {historyItem.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-bold">{historyItem.score}</td>
-                      <td className={`px-4 py-3 font-medium ${historyItem.violationsCount > 0 ? 'text-red-500' : 'text-muted-foreground'}`}>{historyItem.violationsCount}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground max-w-[300px] truncate" title={historyItem.documentsUsed?.join(', ')}>
-                        {historyItem.documentsUsed?.join(', ') || 'None'}
-                      </td>
+                      <td className="px-4 py-3 whitespace-nowrap">{new Date(historyItem.date).toLocaleString()}</td>
+                      <td className="px-4 py-3 font-medium text-muted-foreground text-xs">{historyItem.type}</td>
+                      <td className="px-4 py-3 font-medium">{historyItem.title}</td>
+                      <td className="px-4 py-3 text-xs text-muted-foreground">{historyItem.description}</td>
                     </tr>
                   ))}
                 </tbody>

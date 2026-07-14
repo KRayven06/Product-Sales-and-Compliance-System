@@ -66,44 +66,51 @@ export default function ComplianceCenter() {
 
     const total = summary.total_products
     const compliant = summary.compliant
+    const partial = summary.partially_compliant
     const nonCompliant = summary.non_compliant
     const pending = summary.pending
-    
     const violations = summary.violations
-    const critical = compliance.filter(c => c.severity === 'CRITICAL' && c.status === 'NON_COMPLIANT').length
-    const high = compliance.filter(c => c.severity === 'HIGH' && c.status === 'NON_COMPLIANT').length
     const complianceRate = total > 0 ? Math.round((compliant / total) * 100) : 0
 
+    let critical = 0;
+    let high = 0;
     const byRegulation: Record<string, { violations: number, products: number, critical: number, high: number }> = {}
-    compliance.filter(c => c.status === 'NON_COMPLIANT').forEach(c => {
-      const regName = c.regulation_name
-      if (!byRegulation[regName]) byRegulation[regName] = { violations: 0, products: 0, critical: 0, high: 0 }
-      byRegulation[regName].violations++
-      if (c.severity === 'CRITICAL') byRegulation[regName].critical++
-      if (c.severity === 'HIGH') byRegulation[regName].high++
-    })
+    const bySeverity: Record<string, number> = {}
+
+    compliance.forEach((report: any) => {
+      const failedRules = report.evaluatedRules?.filter((r: any) => r.status === 'FAIL') || [];
+      failedRules.forEach((r: any) => {
+        if (r.severity === 'CRITICAL') critical++;
+        if (r.severity === 'HIGH') high++;
+        
+        const regName = r.regulationName;
+        if (!byRegulation[regName]) byRegulation[regName] = { violations: 0, products: 0, critical: 0, high: 0 };
+        byRegulation[regName].violations++;
+        if (r.severity === 'CRITICAL') byRegulation[regName].critical++;
+        if (r.severity === 'HIGH') byRegulation[regName].high++;
+        
+        const sev = r.severity || 'UNKNOWN';
+        bySeverity[sev] = (bySeverity[sev] || 0) + 1;
+      });
+    });
+
     Object.keys(byRegulation).forEach(regName => {
-      const affectedIds = new Set(
-        compliance.filter(c => c.regulation_name === regName && c.status === 'NON_COMPLIANT').map(c => c.product_id)
-      )
-      byRegulation[regName].products = affectedIds.size
-    })
+      byRegulation[regName].products = compliance.filter((report: any) => 
+        report.evaluatedRules?.some((r: any) => r.status === 'FAIL' && r.regulationName === regName)
+      ).length;
+    });
+
     const regulationData = Object.entries(byRegulation)
       .sort((a, b) => b[1].violations - a[1].violations)
       .map(([name, vals]) => ({ name: name.split(' ')[0], fullName: name, ...vals, total: vals.critical + vals.high }))
 
-    const bySeverity: Record<string, number> = {}
-    compliance.filter(c => c.status === 'NON_COMPLIANT').forEach(c => {
-      const sev = c.severity || 'UNKNOWN'
-      bySeverity[sev] = (bySeverity[sev] || 0) + 1
-    })
     const severityData = Object.entries(bySeverity).map(([name, value]) => ({
       name,
       value,
       color: name === 'CRITICAL' ? '#DC2626' : name === 'HIGH' ? '#EA580C' : name === 'MEDIUM' ? '#D97706' : '#6B7280'
     }))
 
-    return { total, compliant, nonCompliant, pending, critical, high, violations, complianceRate, regulationData, severityData }
+    return { total, compliant, partial, nonCompliant, pending, critical, high, violations, complianceRate, regulationData, severityData }
   }, [compliance, summary])
 
   // --- SORT & FILTER ---
@@ -112,33 +119,20 @@ export default function ComplianceCenter() {
   }
 
   const groupedProducts = useMemo(() => {
-    const groups: Record<number, any> = {}
-    compliance.forEach(c => {
-      if (!groups[c.product_id]) {
-        groups[c.product_id] = {
-          product_id: c.product_id,
-          product_name: c.product_name,
-          status: c.status,
-          check_date: c.check_date,
-          rules: [],
-          critical_count: 0,
-          high_count: 0
-        }
-      }
-      if (c.compliance_id && !String(c.compliance_id).startsWith('virtual-') && c.status === 'NON_COMPLIANT') {
-        groups[c.product_id].rules.push(c)
-        if (c.severity === 'CRITICAL') groups[c.product_id].critical_count++
-        if (c.severity === 'HIGH') groups[c.product_id].high_count++
-      }
-    })
-    
-    let result = Object.values(groups)
-    
-    result.forEach(p => {
-       p.rules.sort((a: any, b: any) => {
-         const sevVal = (s: string) => s === 'CRITICAL' ? 4 : s === 'HIGH' ? 3 : s === 'MEDIUM' ? 2 : 1;
-         return sevVal(b.severity) - sevVal(a.severity);
-       });
+    let result = compliance.map((c: any) => {
+      const failedRules = c.evaluatedRules?.filter((r: any) => r.status === 'FAIL') || [];
+      return {
+        product_id: c.productId,
+        product_name: c.productName,
+        status: c.executiveSummary.status,
+        check_date: c.executiveSummary.timestamp,
+        rules: failedRules.sort((a: any, b: any) => {
+          const sevVal = (s: string) => s === 'CRITICAL' ? 4 : s === 'HIGH' ? 3 : s === 'MEDIUM' ? 2 : 1;
+          return sevVal(b.severity) - sevVal(a.severity);
+        }),
+        critical_count: failedRules.filter((r: any) => r.severity === 'CRITICAL').length,
+        high_count: failedRules.filter((r: any) => r.severity === 'HIGH').length
+      };
     });
 
     result.sort((a, b) => {
@@ -212,11 +206,13 @@ export default function ComplianceCenter() {
       </div>
 
       {/* SUMMARY CARDS */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
         {[
           { label: 'Total Products', value: stats.total, icon: <Eye className="w-4 h-4 text-muted-foreground" /> },
           { label: 'Compliant', value: stats.compliant, icon: <ShieldCheck className="w-4 h-4 text-success" /> },
-          { label: 'Violations', value: stats.nonCompliant, icon: <AlertTriangle className="w-4 h-4 text-destructive" />, valColor: 'text-destructive' },
+          { label: 'Partial', value: stats.partial, icon: <AlertTriangle className="w-4 h-4 text-warning" /> },
+          { label: 'Non-Compliant', value: stats.nonCompliant, icon: <AlertTriangle className="w-4 h-4 text-destructive" />, valColor: 'text-destructive' },
+          { label: 'Pending', value: stats.pending, icon: <Clock className="w-4 h-4 text-muted-foreground" /> },
           { label: 'Critical Issues', value: stats.critical, icon: <XOctagon className="w-4 h-4 text-destructive" />, valColor: 'text-destructive', sub: stats.high > 0 ? `+ ${stats.high} high severity` : null }
         ].map((stat, i) => (
           <Card key={i} className="bg-surface shadow-sm border-border overflow-hidden hover:-translate-y-0.5 transition-transform duration-200">
@@ -438,13 +434,13 @@ export default function ComplianceCenter() {
                         <td colSpan={7} className="p-0">
                           {p.rules.length > 0 ? (
                             <div className="divide-y divide-border/50">
-                              {p.rules.map((c: any) => (
-                                <div key={c.compliance_id} className="p-6 hover:bg-muted/20 transition-colors border-b border-border/50 last:border-0">
+                              {p.rules.map((c: any, index: number) => (
+                                <div key={index} className="p-6 hover:bg-muted/20 transition-colors border-b border-border/50 last:border-0">
                                   {/* Full-Width Header Row */}
                                   <div className="flex flex-wrap items-center gap-3 mb-6 pb-4 border-b border-border/50">
                                     <StatusBadge status={c.severity} />
-                                    <span className="font-semibold text-foreground text-base break-words">{c.regulation_name}</span>
-                                    <span className="text-muted-foreground text-sm break-words">- {c.rule_name || 'Standard Check'}</span>
+                                    <span className="font-semibold text-foreground text-base break-words">{c.regulationName}</span>
+                                    <span className="text-muted-foreground text-sm break-words">- {c.ruleName || 'Standard Check'}</span>
                                   </div>
 
                                   {/* Two-Column Content Grid */}
@@ -456,18 +452,15 @@ export default function ComplianceCenter() {
                                     <div className="space-y-4">
                                       <div className="p-4 bg-surface border border-border rounded-md shadow-sm">
                                         <span className="font-semibold text-muted-foreground text-xs mb-1.5 block uppercase tracking-wider">1. Initial Finding</span>
-                                        <p className="text-foreground text-sm leading-relaxed break-words">{c.analyst_findings || 'No automated findings recorded.'}</p>
+                                        <p className="text-foreground text-sm leading-relaxed break-words">{c.reason || 'No automated findings recorded.'}</p>
                                       </div>
                                       <div className="p-4 bg-surface border border-border rounded-md shadow-sm">
-                                        <span className="font-semibold text-muted-foreground text-xs mb-1.5 block uppercase tracking-wider">2. Regulatory Validation</span>
-                                        <p className="text-foreground text-sm leading-relaxed break-words">{c.critic_validation || 'No validation text provided.'}</p>
+                                        <span className="font-semibold text-muted-foreground text-xs mb-1.5 block uppercase tracking-wider">2. Traceability (Extracted Text)</span>
+                                        <p className="text-foreground text-sm leading-relaxed break-words font-mono text-xs">{c.matchedOcrSnippet || c.traceability?.actualValue || 'No specific text match'}</p>
                                       </div>
                                       <div className="p-4 bg-destructive/5 border border-destructive/20 rounded-md shadow-sm">
                                         <span className="font-semibold text-destructive text-xs mb-1.5 block uppercase tracking-wider">3. Final Compliance Status</span>
-                                        <p className="text-foreground font-medium text-sm leading-relaxed break-words">{c.judge_verdict || 'Violation confirmed.'}</p>
-                                        {c.confidence_score && (
-                                          <div className="mt-4 text-xs font-medium text-muted-foreground border-t border-destructive/10 pt-3">Confidence Score: <span className="text-foreground font-semibold">{c.confidence_score}%</span></div>
-                                        )}
+                                        <p className="text-foreground font-medium text-sm leading-relaxed break-words">Violation confirmed.</p>
                                       </div>
                                     </div>
                                   </div>
@@ -479,16 +472,16 @@ export default function ComplianceCenter() {
                                     <div className="space-y-6">
                                       <div>
                                         <span className="font-semibold text-muted-foreground text-xs block mb-2 uppercase tracking-wider">Legal Reference</span>
-                                        <p className="text-sm text-foreground italic bg-muted/40 p-3 rounded-md border-l-2 border-primary break-words whitespace-pre-wrap leading-relaxed">{c.citation || 'Legal code reference unavailable.'}</p>
+                                        <p className="text-sm text-foreground italic bg-muted/40 p-3 rounded-md border-l-2 border-primary break-words whitespace-pre-wrap leading-relaxed">{c.traceability?.clauseNumber ? `Clause ${c.traceability.clauseNumber}` : 'Legal code reference unavailable.'}</p>
                                       </div>
                                       <div>
                                         <span className="font-semibold text-muted-foreground text-xs block mb-2 uppercase tracking-wider">Engineering Recommendation</span>
-                                        <p className="text-sm text-foreground bg-success/5 p-3 rounded-md border border-success/20 break-words whitespace-pre-wrap leading-relaxed">{c.engineering_fix || 'No automated fix suggested.'}</p>
+                                        <p className="text-sm text-foreground bg-success/5 p-3 rounded-md border border-success/20 break-words whitespace-pre-wrap leading-relaxed">{c.recommendation || 'No automated fix suggested.'}</p>
                                       </div>
                                       <div className="min-w-0 w-full overflow-hidden">
-                                        <span className="font-semibold text-muted-foreground text-xs block mb-2 uppercase tracking-wider">Trigger Condition</span>
+                                        <span className="font-semibold text-muted-foreground text-xs block mb-2 uppercase tracking-wider">Expected Condition</span>
                                         <div className="bg-[#F8FAFC] dark:bg-[#111113] p-4 rounded-md border border-border shadow-inner overflow-x-auto w-full">
-                                          <code className="text-[#EF4444] font-mono text-[11px] whitespace-pre-wrap break-all min-w-0 inline-block w-full">{c.rule_violated || 'N/A'}</code>
+                                          <code className="text-[#EF4444] font-mono text-[11px] whitespace-pre-wrap break-all min-w-0 inline-block w-full">{c.traceability?.expectedValue || 'N/A'}</code>
                                         </div>
                                       </div>
                                     </div>

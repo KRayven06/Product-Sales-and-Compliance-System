@@ -51,7 +51,7 @@ export default function SalesHistoryPage() {
       const q = searchTerm.toLowerCase()
       data = data.filter(s =>
         s.sale_id.toString().includes(q) ||
-        (s.products_sold && s.products_sold.toLowerCase().includes(q)) ||
+        (s.product_name && s.product_name.toLowerCase().includes(q)) ||
         (s.buyer_name && s.buyer_name.toLowerCase().includes(q))
       )
     }
@@ -181,7 +181,7 @@ export default function SalesHistoryPage() {
                 <th className="px-6 py-3">Region</th>
                 <th className="px-6 py-3">Quantity</th>
                 <th className="px-6 py-3">Amount</th>
-                <th className="px-6 py-3">Status</th>
+                <th className="px-6 py-3 min-w-[180px] w-48">Status</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/50 bg-surface">
@@ -198,39 +198,27 @@ export default function SalesHistoryPage() {
                     <td className="px-6 py-4"><div className="h-6 bg-muted rounded w-24"></div></td>
                   </tr>
                 ))
-              ) : filtered.map(s => (
-                <tr key={s.sale_id} className="hover:bg-muted/30 transition-colors">
+              ) : filtered.map((s, idx) => (
+                <tr key={`${s.sale_id}-${idx}`} className="hover:bg-muted/30 transition-colors">
                   <td className="px-6 py-4 font-mono font-medium text-muted-foreground text-xs">#{s.sale_id}</td>
                   <td className="px-6 py-4">
                     <div className="font-medium text-foreground">{new Date(s.sale_date).toLocaleDateString()}</div>
                   </td>
                   <td className="px-6 py-4">
-                    {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => {
-                      const match = p.trim().match(/^(.*?)\s*\(x(\d+)\)$/);
-                      return (
-                        <div key={i} className="flex items-center mb-1 last:mb-0">
-                          <span className="text-sm font-medium">{match ? match[1] : p.trim()}</span>
-                        </div>
-                      )
-                    }) : 'N/A'}
+                    <div className="flex items-center">
+                      <span className="text-sm font-medium">{s.product_name || 'N/A'}</span>
+                    </div>
                   </td>
                   <td className="px-6 py-4 text-sm text-muted-foreground">
-                    {s.categories_sold ? s.categories_sold.split(',').map((c: string, i: number) => (
-                       <span key={i} className="block">{c.trim()}</span>
-                    )) : 'N/A'}
+                    <span className="block">{s.category || 'N/A'}</span>
                   </td>
                   <td className="px-6 py-4">
                     <span className="text-xs font-medium text-muted-foreground">{s.sale_region || 'Global'}</span>
                   </td>
                   <td className="px-6 py-4">
-                    {s.products_sold ? s.products_sold.split(',').map((p: string, i: number) => {
-                      const match = p.trim().match(/^(.*?)\s*\(x(\d+)\)$/);
-                      return (
-                        <div key={i} className="flex items-center mb-1 last:mb-0">
-                          <span className="text-sm text-muted-foreground tabular-nums font-medium">{match ? match[2] : '1'}</span>
-                        </div>
-                      )
-                    }) : 'N/A'}
+                    <div className="flex items-center">
+                      <span className="text-sm text-muted-foreground tabular-nums font-medium">{s.quantity || '1'}</span>
+                    </div>
                   </td>
                   <td className="px-6 py-4 font-medium text-foreground">${parseFloat(s.total_amount).toFixed(2)}</td>
                   <td className="px-6 py-4">

@@ -180,48 +180,6 @@ INSERT INTO RKMS_RULE_EXPECTATION (expectation_id, rule_id, expected_value, is_m
 (12, 10, 'ce marking', TRUE), (13, 11, 'efsa', TRUE), (14, 12, 'psd2', TRUE), (15, 13, 'gdpr', TRUE), (16, 13, 'sub-processor', TRUE), (17, 13, 'article 28', TRUE),
 (18, 14, 'cdsco', TRUE), (19, 16, 'rbi', TRUE), (20, 16, 'kyc', TRUE), (21, 17, 'data fiduciary', TRUE), (22, 17, 'dpdp', TRUE);
 
--- 13. Users
-INSERT INTO Users (user_id, username, email, password_hash, role) VALUES 
-(1, 'admin', 'admin@aegiscompliance.com', 'hash', 'Admin'),
-(2, 'johndoe', 'john@example.com', 'hash', 'User'),
-(3, 'janedoe', 'jane@example.com', 'hash', 'User'),
-(4, 'bobsmith', 'bob@example.com', 'hash', 'User');
-
--- 14. Products
-INSERT INTO Product (product_id, product_name, description, category, price, region_id) VALUES 
-(1, 'USA Medical Device A', 'Surgical device', 'Healthcare', 299, 3),
-(2, 'USA FinTech App', 'Trading App', 'FinTech', 45, 3),
-(3, 'EU Patient Portal', 'Medical software', 'Healthcare', 89, 4),
-(4, 'Global SaaS Analytics', 'Software', 'Software', 150, 1),
-(5, 'India Payments API', 'FinTech API', 'FinTech', 49.99, 2),
-(6, 'EU Logistics Software', 'Software', 'Software', 150, 4),
-(7, 'USA Telehealth Platform', 'Software', 'Software', 199, 3);
-
--- 15. Sales
-INSERT INTO Sale (sale_id, user_id, total_amount, sale_date, region_id) VALUES
-(1, 2, 1495.00, '2026-06-01 10:00:00', 3),
-(2, 3, 890.00, '2026-06-05 14:30:00', 4),
-(3, 4, 299.94, '2026-06-10 09:15:00', 1),
-(4, 2, 597.00, '2026-06-15 16:45:00', 3),
-(5, 3, 1250.00, '2026-06-20 11:20:00', 4),
-(6, 4, 450.00, '2026-06-25 13:10:00', 2),
-(7, 2, 1990.00, '2026-07-01 08:05:00', 3),
-(8, 3, 300.00, '2026-07-05 15:55:00', 4),
-(9, 4, 1500.00, '2026-07-10 12:40:00', 1),
-(10, 2, 89.00, '2026-07-12 09:30:00', 4);
-
--- 16. Sale_Products
-INSERT INTO Sale_Product (sale_id, product_id, quantity, unit_price) VALUES
-(1, 1, 5, 299.00),
-(2, 3, 10, 89.00),
-(3, 5, 6, 49.99),
-(4, 7, 3, 199.00),
-(5, 6, 8, 150.00),
-(6, 2, 10, 45.00),
-(7, 7, 10, 199.00),
-(8, 6, 2, 150.00),
-(9, 4, 10, 150.00),
-(10, 3, 1, 89.00);
 
 -- 17. Regulation Applicability
 INSERT INTO RKMS_REGULATION_APPLICABILITY (regulation_id, field, operator, expected_value, is_mandatory) VALUES

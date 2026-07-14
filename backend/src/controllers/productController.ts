@@ -4,20 +4,22 @@ import { getDb } from '../database/connection';
 import mysql from 'mysql2/promise';
 import { evaluateCompliance } from '../services/complianceService';
 import { CaseWorkflowService } from '../services/caseWorkflowService';
+import { ComplianceReportService } from '../services/complianceReportService';
 
 function getComplianceSummaryQuery() {
   return `
     SELECT 
       p.product_id, p.product_name, p.description, p.category, p.price, p.region_id, p.created_at,
       r.region_name as applicable_regions,
-      COALESCE(ah.rules_evaluated, 0) as rule_count,
-      COALESCE(ah.violations_found, 0) as violations_count,
+      COALESCE(ah.executed_rules, 0) as rule_count,
+      COALESCE(ah.failed_rules, 0) as violations_count,
       COALESCE(cr.status, 'PENDING') as compliance_status,
-      1 as severity_level
+      1 as severity_level,
+      COALESCE(cr.score, 0) as score
     FROM Product p
     LEFT JOIN Region r ON p.region_id = r.region_id
     LEFT JOIN (
-      SELECT cr1.product_id, cr1.status
+      SELECT cr1.product_id, cr1.status, cr1.score
       FROM Compliance_Report cr1
       INNER JOIN (
           SELECT product_id, MAX(timestamp) as max_time
@@ -26,13 +28,13 @@ function getComplianceSummaryQuery() {
       ) cr2 ON cr1.product_id = cr2.product_id AND cr1.timestamp = cr2.max_time
     ) cr ON p.product_id = cr.product_id
     LEFT JOIN (
-      SELECT ah1.product_id, ah1.rules_evaluated, ah1.violations_found
-      FROM Analysis_History ah1
+      SELECT ah1.product_id, ah1.executed_rules, ah1.failed_rules
+      FROM COMPLIANCE_EVALUATION_TRACE ah1
       INNER JOIN (
-          SELECT product_id, MAX(timestamp) as max_time
-          FROM Analysis_History
+          SELECT product_id, MAX(start_time) as max_time
+          FROM COMPLIANCE_EVALUATION_TRACE
           GROUP BY product_id
-      ) ah2 ON ah1.product_id = ah2.product_id AND ah1.timestamp = ah2.max_time
+      ) ah2 ON ah1.product_id = ah2.product_id AND ah1.start_time = ah2.max_time
     ) ah ON p.product_id = ah.product_id
   `;
 }
@@ -68,79 +70,14 @@ export const getProductById = asyncHandler(async (req: Request, res: Response) =
 
   const product = productRows[0];
 
-  // Fetch the latest compliance report
-  const [reportRows] = await pool.query<mysql.RowDataPacket[]>(
-    `SELECT * FROM Compliance_Report WHERE product_id = ? ORDER BY timestamp DESC LIMIT 1`, 
-    [id]
-  );
-  
-  let report = null;
-  let complianceRows: any[] = [];
-  let violations: any[] = [];
-  let totalChecks = 0;
-  
-  if (reportRows.length > 0) {
-    report = reportRows[0];
-    
-    // Fetch violations for this report
-    const [violationRows] = await pool.query<mysql.RowDataPacket[]>(`
-      SELECT v.*, r.rule_name, r.severity, reg.name as regulation_name, c.clause_number as legal_reference, r.recommendation as recommended_fix
-      FROM Violation v
-      JOIN RKMS_Rule r ON v.rule_id = r.rule_id
-      JOIN RKMS_Requirement req ON r.req_id = req.req_id
-      JOIN RKMS_Clause c ON req.clause_id = c.clause_id
-      JOIN RKMS_Section s ON c.section_id = s.section_id
-      JOIN RKMS_Regulation_Version rv ON s.version_id = rv.version_id
-      JOIN RKMS_Regulation reg ON rv.regulation_id = reg.regulation_id
-      WHERE v.report_id = ?
-    `, [report.report_id]);
-    
-    violations = violationRows as any[];
-    
-    // Fetch total rules evaluated (laws * rules) -> simple approximation for now
-    const [ruleCountRows] = await pool.query<mysql.RowDataPacket[]>(`
-      SELECT COUNT(*) as cnt 
-      FROM RKMS_Rule r
-      JOIN RKMS_Requirement req ON r.req_id = req.req_id
-      JOIN RKMS_Clause c ON req.clause_id = c.clause_id
-      JOIN RKMS_Section s ON c.section_id = s.section_id
-      JOIN RKMS_Regulation_Version rv ON s.version_id = rv.version_id
-      JOIN RKMS_Regulation reg ON rv.regulation_id = reg.regulation_id
-      JOIN RKMS_Domain d ON reg.domain_id = d.domain_id
-      WHERE d.name = ?`, [product.category]);
-    totalChecks = ruleCountRows[0].cnt;
-
-    complianceRows = violations.map((v: any) => ({
-      status: 'NON_COMPLIANT',
-      description: v.reason,
-      severity: v.severity,
-      law_name: v.regulation_name,
-      engineering_fix: v.recommended_fix,
-      notes: v.missing_evidence
-    }));
-  }
-
-  const derivedStatus = report ? report.status : 'PENDING';
-  const avgConfidence = report ? report.score : 100;
+  // Fetch the authoritative compliance report using the SSOT service
+  const report = await ComplianceReportService.getComplianceReport(parseInt(id, 10));
 
   res.json({
     success: true,
     data: {
       product,
-      compliance: complianceRows,
-      report: report ? {
-        status: report.status,
-        score: report.score,
-        violations: violations,
-        violationsCount: violations.length,
-        totalRules: totalChecks
-      } : null,
-      summary: {
-        status: derivedStatus,
-        totalViolations: violations.length,
-        totalChecks,
-        confidenceScore: Math.round(avgConfidence * 100) / 100
-      }
+      report // The single ComplianceReportDTO object
     }
   });
 });

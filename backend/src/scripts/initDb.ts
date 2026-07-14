@@ -9,6 +9,7 @@ import { initDb, closeDb, getDb } from '../database/connection'
 import mysql from 'mysql2/promise'
 import fs from 'fs'
 import path from 'path'
+import { generateEnterpriseSeed } from './generateEnterpriseSeed'
 
 async function main() {
   console.log('Initializing Aegis Compliance MySQL database...')
@@ -19,6 +20,8 @@ async function main() {
   
   await initDb()
   const pool = getDb()
+
+  await generateEnterpriseSeed();
 
   // Verify the data
   const [productRows] = await pool.query<mysql.RowDataPacket[]>('SELECT COUNT(*) as count FROM Product')

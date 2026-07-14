@@ -3,7 +3,7 @@
 import React, { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Package, ShieldCheck, ShieldAlert, Loader2, Percent, Bell, History, DollarSign, TrendingUp, AlertTriangle, ArrowRight, Scale, ShoppingCart, Activity, BarChart3, ClipboardCheck, Clock } from "lucide-react"
+import { Package, ShieldCheck, ShieldAlert, Loader2, Percent, Bell, History, DollarSign, TrendingUp, AlertTriangle, ArrowRight, Scale, ShoppingCart, Activity, BarChart3, ClipboardCheck, Clock, ChevronLeft, ChevronRight } from "lucide-react"
 import { useTheme } from '@/app/providers'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Cell, PieChart, Pie, AreaChart, Area, Legend } from 'recharts'
 import { SemanticIndicator, getSemanticColor } from '@/components/ui/semantic-indicator'
@@ -18,6 +18,7 @@ export default function Dashboard() {
   const [products, setProducts] = useState<any[]>([])
   const [sales, setSales] = useState<any[]>([])
   const [compliance, setCompliance] = useState<any[]>([])
+  const [revenueMonth, setRevenueMonth] = useState<Date>(new Date())
 
   useEffect(() => {
     Promise.all([
@@ -52,25 +53,35 @@ export default function Dashboard() {
     // Top Regulations by violation count
     const regMap: Record<string, { name: string, count: number, severity: string }> = {}
     compliance.forEach(c => {
-      const reg = c.regulation_name || 'Unknown'
-      if (!regMap[reg]) regMap[reg] = { name: reg, count: 0, severity: c.severity || 'MEDIUM' }
-      regMap[reg].count++
-      if (c.severity === 'CRITICAL') regMap[reg].severity = 'CRITICAL'
-      else if (c.severity === 'HIGH' && regMap[reg].severity !== 'CRITICAL') regMap[reg].severity = 'HIGH'
+      if (c.evaluatedRules && c.evaluatedRules.length > 0) {
+        c.evaluatedRules.filter((r: any) => r.status === 'NON_COMPLIANT' || r.status === 'FAILED').forEach((r: any) => {
+          const reg = r.regulationName || 'Unknown'
+          if (!regMap[reg]) regMap[reg] = { name: reg, count: 0, severity: r.severity || 'MEDIUM' }
+          regMap[reg].count++
+          if (r.severity === 'CRITICAL') regMap[reg].severity = 'CRITICAL'
+          else if (r.severity === 'HIGH' && regMap[reg].severity !== 'CRITICAL') regMap[reg].severity = 'HIGH'
+        })
+      } else if (c.executiveSummary?.status === 'NON_COMPLIANT') {
+        // Fallback if rules are empty but product is non-compliant
+        const reg = 'Unknown Regulation'
+        if (!regMap[reg]) regMap[reg] = { name: reg, count: 0, severity: 'MEDIUM' }
+        regMap[reg].count++
+      }
     })
     const topRegulations = Object.values(regMap).sort((a, b) => b.count - a.count).slice(0, 5)
     const maxRegCount = topRegulations.length > 0 ? topRegulations[0].count : 1
 
     // Recent Activity feed from real data
     const activityItems: { text: string, time: string, type: string }[] = []
-    const sortedCompliance = [...compliance].sort((a, b) => new Date(b.check_date).getTime() - new Date(a.check_date).getTime())
+    const sortedCompliance = [...compliance].sort((a, b) => new Date(b.executiveSummary?.timestamp || 0).getTime() - new Date(a.executiveSummary?.timestamp || 0).getTime())
     sortedCompliance.slice(0, 3).forEach(c => {
+      const isViolation = c.executiveSummary?.status === 'NON_COMPLIANT'
       activityItems.push({
-        text: c.status === 'NON_COMPLIANT'
-          ? `Violation detected in ${c.product_name}`
-          : `Compliance check passed for ${c.product_name}`,
-        time: new Date(c.check_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        type: c.status === 'NON_COMPLIANT' ? 'error' : 'success'
+        text: isViolation
+          ? `Violation detected in ${c.productName}`
+          : `Compliance check passed for ${c.productName}`,
+        time: new Date(c.executiveSummary?.timestamp || Date.now()).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        type: isViolation ? 'error' : 'success'
       })
     })
     const sortedSales = [...sales].sort((a, b) => new Date(b.sale_date).getTime() - new Date(a.sale_date).getTime())
@@ -102,6 +113,36 @@ export default function Dashboard() {
 
     return { topViolators: violationsByProduct, recentSales: sales.slice(0, 5), topRegulations, maxRegCount, recentActivity, systemStats }
   }, [products, sales, summary, graphData, compliance])
+
+  const filteredRevenueData = useMemo(() => {
+    if (!graphData || !graphData.salesTrend) return [];
+    return graphData.salesTrend
+      .filter((s: any) => {
+        const d = new Date(s.date);
+        return d.getMonth() === revenueMonth.getMonth() && d.getFullYear() === revenueMonth.getFullYear();
+      })
+      .sort((a: any, b: any) => new Date(a.date).getTime() - new Date(b.date).getTime())
+      .map((s: any) => ({
+        date: new Date(s.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        amount: parseFloat(s.revenue)
+      }));
+  }, [graphData, revenueMonth]);
+
+  const handlePrevMonth = () => {
+    setRevenueMonth(prev => {
+      const d = new Date(prev);
+      d.setMonth(d.getMonth() - 1);
+      return d;
+    });
+  };
+
+  const handleNextMonth = () => {
+    setRevenueMonth(prev => {
+      const d = new Date(prev);
+      d.setMonth(d.getMonth() + 1);
+      return d;
+    });
+  };
 
   if (error) return (
     <div className="flex flex-col items-center justify-center h-[70vh] gap-4">
@@ -157,6 +198,7 @@ export default function Dashboard() {
     return null
   }
 
+
   return (
     <div className="container mx-auto max-w-7xl space-y-8">
       {/* HEADER */}
@@ -182,9 +224,9 @@ export default function Dashboard() {
       {/* KPI CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
-          { label: 'Total Products', value: summary.total_products, icon: <Package className="w-4 h-4 text-muted-foreground" />, sub: `${summary.compliant} cleared · ${summary.non_compliant} flagged` },
+          { label: 'Total Products', value: summary.total_products, icon: <Package className="w-4 h-4 text-muted-foreground" />, sub: `${summary.compliant} cleared · ${parseInt(summary.non_compliant || 0) + parseInt(summary.partially_compliant || 0)} flagged · ${summary.pending} pending` },
           { label: 'Compliance Rate', value: `${compRate}%`, icon: <ShieldCheck className="w-4 h-4 text-success" />, sub: `${summary.compliant} of ${summary.total_products} products`, valColor: 'text-foreground' },
-          { label: 'Active Violations', value: summary.violations || 0, icon: <ShieldAlert className="w-4 h-4 text-destructive" />, sub: 'Detected system-wide', valColor: summary.violations > 0 ? 'text-destructive' : 'text-foreground' },
+          { label: 'Failed Rules', value: summary.violations || 0, icon: <ShieldAlert className="w-4 h-4 text-destructive" />, sub: 'Detected system-wide', valColor: summary.violations > 0 ? 'text-destructive' : 'text-foreground' },
           { label: 'Sales Transactions', value: summary.sales_count, icon: <ShoppingCart className="w-4 h-4 text-muted-foreground" />, sub: 'Processed all time' },
           { label: 'Total Revenue', value: `$${parseInt(summary.revenue).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, icon: <DollarSign className="w-4 h-4 text-muted-foreground" />, sub: 'Earned' }
         ].map((kpi, i) => (
@@ -206,29 +248,43 @@ export default function Dashboard() {
 
         {/* ROW 1: Revenue (8col) + Compliance Overview (4col) */}
         <Card className="lg:col-span-8 bg-surface shadow-sm border-border">
-          <CardHeader className="py-5 px-6">
+          <CardHeader className="py-5 px-6 flex flex-row items-center justify-between">
             <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">Revenue Over Time</CardTitle>
+            <div className="flex items-center gap-2">
+              <button onClick={handlePrevMonth} className="p-1 hover:bg-muted rounded-md transition-colors" title="Previous Month">
+                <ChevronLeft className="w-4 h-4 text-muted-foreground" />
+              </button>
+              <span className="text-xs font-semibold text-foreground w-24 text-center">
+                {revenueMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+              </span>
+              <button onClick={handleNextMonth} className="p-1 hover:bg-muted rounded-md transition-colors" title="Next Month">
+                <ChevronRight className="w-4 h-4 text-muted-foreground" />
+              </button>
+            </div>
           </CardHeader>
           <CardContent className="pt-0 pb-6 px-6">
             <div className={`h-[280px] w-full ${plotBg} rounded-lg p-2`}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={graphData.salesTrend.map((s: any) => ({
-                  date: new Date(s.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-                  amount: parseFloat(s.revenue)
-                }))} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                  <defs>
-                    <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#2563EB" stopOpacity={0.18}/>
-                      <stop offset="95%" stopColor="#2563EB" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
-                  <XAxis dataKey="date" stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
-                  <YAxis stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} dx={-10} />
-                  <Tooltip content={<CustomTooltip formatter={(v: any) => `$${parseFloat(v).toFixed(2)}`} />} cursor={{ stroke: theme === 'dark' ? '#2A2A30' : '#E2E8F0', strokeWidth: 1, strokeDasharray: '4 4' }} />
-                  <Area type="monotone" dataKey="amount" name="Revenue" stroke="#2563EB" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" activeDot={{ r: 6, fill: '#fff', stroke: '#2563EB', strokeWidth: 2 }} dot={false} strokeLinecap="round" strokeLinejoin="round" />
-                </AreaChart>
-              </ResponsiveContainer>
+              {filteredRevenueData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={filteredRevenueData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#2563EB" stopOpacity={0.18}/>
+                        <stop offset="95%" stopColor="#2563EB" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke={gridColor} vertical={false} />
+                    <XAxis dataKey="date" stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
+                    <YAxis stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} dx={-10} />
+                    <Tooltip content={<CustomTooltip formatter={(v: any) => `$${parseFloat(v).toFixed(2)}`} />} cursor={{ stroke: theme === 'dark' ? '#2A2A30' : '#E2E8F0', strokeWidth: 1, strokeDasharray: '4 4' }} />
+                    <Area type="monotone" dataKey="amount" name="Revenue" stroke="#2563EB" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" activeDot={{ r: 6, fill: '#fff', stroke: '#2563EB', strokeWidth: 2 }} dot={false} strokeLinecap="round" strokeLinejoin="round" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex items-center justify-center h-full text-muted-foreground text-sm font-medium">
+                  No revenue data for {revenueMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
@@ -242,23 +298,26 @@ export default function Dashboard() {
               <ResponsiveContainer width="100%" height={240}>
                 <PieChart>
                   <Pie data={[
-                      { name: 'Compliant', value: parseInt(summary.compliant) || 0, color: getSemanticColor('Compliant') },
-                      { name: 'Non-Compliant', value: parseInt(summary.non_compliant) || 0, color: getSemanticColor('Non-Compliant') },
-                      { name: 'Pending', value: parseInt(summary.pending) || 0, color: getSemanticColor('Pending') }
+                      { name: 'Compliant', value: parseInt(summary.compliant) || 0, color: getSemanticColor('COMPLIANT') },
+                      { name: 'Partially Compliant', value: parseInt(summary.partially_compliant) || 0, color: getSemanticColor('PARTIALLY_COMPLIANT') },
+                      { name: 'Non-Compliant', value: parseInt(summary.non_compliant) || 0, color: getSemanticColor('NON_COMPLIANT') },
+                      { name: 'Pending', value: parseInt(summary.pending) || 0, color: getSemanticColor('PENDING') }
                     ].filter(d => d.value > 0)} cx="50%" cy="50%" innerRadius={70} outerRadius={85} paddingAngle={2} dataKey="value" stroke="none">
                     {[
-                      { name: 'Compliant', value: parseInt(summary.compliant) || 0, color: getSemanticColor('Compliant') },
-                      { name: 'Non-Compliant', value: parseInt(summary.non_compliant) || 0, color: getSemanticColor('Non-Compliant') },
-                      { name: 'Pending', value: parseInt(summary.pending) || 0, color: getSemanticColor('Pending') }
+                      { name: 'Compliant', value: parseInt(summary.compliant) || 0, color: getSemanticColor('COMPLIANT') },
+                      { name: 'Partially Compliant', value: parseInt(summary.partially_compliant) || 0, color: getSemanticColor('PARTIALLY_COMPLIANT') },
+                      { name: 'Non-Compliant', value: parseInt(summary.non_compliant) || 0, color: getSemanticColor('NON_COMPLIANT') },
+                      { name: 'Pending', value: parseInt(summary.pending) || 0, color: getSemanticColor('PENDING') }
                     ].filter(d => d.value > 0).map((entry, i) => <Cell key={i} fill={entry.color} />)}
                   </Pie>
                   <Tooltip content={<CustomTooltip />} />
                 </PieChart>
               </ResponsiveContainer>
-              <div className="flex justify-center gap-3 text-[11px] md:text-xs font-medium text-muted-foreground mt-2 whitespace-nowrap">
-                <div className="flex items-center gap-1.5"><SemanticIndicator status="Compliant" /> Compliant</div>
-                <div className="flex items-center gap-1.5"><SemanticIndicator status="Non-Compliant" /> Non-Compliant</div>
-                <div className="flex items-center gap-1.5"><SemanticIndicator status="Pending" /> Pending</div>
+              <div className="flex justify-center gap-3 text-[11px] md:text-xs font-medium text-muted-foreground mt-2 flex-wrap px-4">
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="COMPLIANT" /> Compliant</div>
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="PARTIALLY_COMPLIANT" /> Partial</div>
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="NON_COMPLIANT" /> Non-Compliant</div>
+                <div className="flex items-center gap-1.5"><SemanticIndicator status="PENDING" /> Pending</div>
               </div>
             </div>
           </CardContent>

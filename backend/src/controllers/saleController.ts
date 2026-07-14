@@ -8,8 +8,8 @@ function getComplianceSummaryQuery() {
     SELECT 
       p.product_id, p.product_name, p.description, p.category, p.price, p.region_id, p.created_at,
       r.region_name as applicable_regions,
-      COALESCE(ah.rules_evaluated, 0) as rule_count,
-      COALESCE(ah.violations_found, 0) as violations_count,
+      COALESCE(ah.executed_rules, 0) as rule_count,
+      COALESCE(ah.failed_rules, 0) as violations_count,
       COALESCE(cr.status, 'PENDING') as compliance_status,
       COALESCE((
         SELECT MAX(CASE 
@@ -35,13 +35,13 @@ function getComplianceSummaryQuery() {
       ) cr2 ON cr1.product_id = cr2.product_id AND cr1.timestamp = cr2.max_time
     ) cr ON p.product_id = cr.product_id
     LEFT JOIN (
-      SELECT ah1.product_id, ah1.rules_evaluated, ah1.violations_found
-      FROM Analysis_History ah1
+      SELECT ah1.product_id, ah1.executed_rules, ah1.failed_rules
+      FROM COMPLIANCE_EVALUATION_TRACE ah1
       INNER JOIN (
-          SELECT product_id, MAX(timestamp) as max_time
-          FROM Analysis_History
+          SELECT product_id, MAX(start_time) as max_time
+          FROM COMPLIANCE_EVALUATION_TRACE
           GROUP BY product_id
-      ) ah2 ON ah1.product_id = ah2.product_id AND ah1.timestamp = ah2.max_time
+      ) ah2 ON ah1.product_id = ah2.product_id AND ah1.start_time = ah2.max_time
     ) ah ON p.product_id = ah.product_id
   `;
 }
@@ -52,16 +52,17 @@ export const getSales = asyncHandler(async (_req: Request, res: Response) => {
     WITH CS AS (${getComplianceSummaryQuery()})
     SELECT 
         s.sale_id,
-        s.total_amount,
+        (sp.quantity * sp.unit_price) as total_amount,
         s.sale_date,
         u.username as buyer_name,
         r.region_name as sale_region,
-        GROUP_CONCAT(DISTINCT CONCAT(CS.product_name, ' (x', sp.quantity, ')') SEPARATOR ', ') as products_sold,
-        GROUP_CONCAT(DISTINCT CS.category SEPARATOR ', ') as categories_sold,
+        CS.product_name as product_name,
+        CS.category as category,
+        sp.quantity as quantity,
         CASE
-          WHEN MAX(CS.severity_level) = 4 THEN 'FAILED'
-          WHEN MAX(CS.severity_level) IN (3, 2) THEN 'SUCCESS_WITH_WARNING'
-          WHEN SUM(CASE WHEN CS.compliance_status = 'PENDING' THEN 1 ELSE 0 END) > 0 THEN 'UNDER_REVIEW'
+          WHEN CS.severity_level = 4 THEN 'FAILED'
+          WHEN CS.severity_level IN (3, 2) THEN 'SUCCESS_WITH_WARNING'
+          WHEN CS.compliance_status = 'PENDING' THEN 'UNDER_REVIEW'
           ELSE 'SUCCESS'
         END as sale_status
     FROM Sale s
@@ -69,8 +70,7 @@ export const getSales = asyncHandler(async (_req: Request, res: Response) => {
     JOIN Region r ON s.region_id = r.region_id
     JOIN Sale_Product sp ON s.sale_id = sp.sale_id
     JOIN CS ON sp.product_id = CS.product_id
-    GROUP BY s.sale_id, s.total_amount, s.sale_date, u.username, r.region_name
-    ORDER BY s.sale_date DESC
+    ORDER BY s.sale_date DESC, s.sale_id DESC
   `);
   res.json({ success: true, data: rows });
 });

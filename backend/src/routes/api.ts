@@ -75,6 +75,17 @@ router.post('/rkms/approve/:draftId', approveDraft);
 router.get('/rkms/coverage', getRuleCoverage);
 
 // Debug & Validation
+router.get('/debug/eval-state', async (req, res) => {
+  const { getDb } = require('../database/connection');
+  const pool = getDb();
+  const [traces] = await pool.query('SELECT * FROM COMPLIANCE_EVALUATION_TRACE LIMIT 10');
+  const [logs] = await pool.query('SELECT * FROM RULE_EXECUTION_LOG LIMIT 10');
+  const [rulesCount] = await pool.query('SELECT COUNT(*) as count FROM RKMS_Rule');
+  const [reqsCount] = await pool.query('SELECT COUNT(*) as count FROM RKMS_Requirement');
+  const [versions] = await pool.query('SELECT * FROM RKMS_Regulation_Version');
+  res.json({ traces, logs, rulesCount, reqsCount, versions });
+});
+
 router.get('/debug/evaluation-trace/:id', getEvaluationTrace);
 router.get('/debug/rule-logs/:evaluationId', getRuleLogs);
 router.get('/debug/rule-explanation/:evaluationId/:ruleId', getRuleExplanation);

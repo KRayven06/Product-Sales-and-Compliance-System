@@ -28,7 +28,7 @@ export interface EvaluatedRule {
 }
 
 export interface ComplianceReport {
-  status: 'COMPLIANT' | 'PARTIALLY_COMPLIANT' | 'NON_COMPLIANT' | 'PENDING';
+  status: 'COMPLIANT' | 'PARTIALLY_COMPLIANT' | 'NON_COMPLIANT' | 'PENDING' | 'NOT_APPLICABLE';
   score: number;
   violationsCount: number;
   totalRules: number;
@@ -39,12 +39,16 @@ export interface ComplianceReport {
   violations: Array<{
     ruleId: number;
     regulationName: string;
+    regulationVersionId?: number;
+    regulationVersion?: string;
+    clause?: string | null;
     severity: string;
     description: string;
     legalReference: string;
     recommendedFix: string;
     missingEvidence: string;
   }>;
+  reason?: string;
   ruleCoverage?: any;
   regulationCoverage?: any;
   evidenceCoverage?: any;
@@ -88,7 +92,7 @@ export async function evaluateCompliance(
   const domainName = normalizeLegacyCategory(productRow.category);
 
   // 2. Validate Domain exists
-  const [domainRows] = await pool.query<mysql.RowDataPacket[]>('SELECT * FROM RKMS_Domain WHERE name = ?', [domainName]);
+  const [domainRows] = await pool.query('SELECT * FROM RKMS_Domain WHERE name = ?', [domainName]);
   if (domainRows.length === 0) {
     const error: any = new Error(`Unknown Domain: ${domainName}`);
     error.statusCode = 400;
@@ -99,7 +103,7 @@ export async function evaluateCompliance(
 
   // 3. Validate Region exists
   const effectiveRegionId = regionId || 1;
-  const [regionRows] = await pool.query<mysql.RowDataPacket[]>('SELECT * FROM Region WHERE region_id = ?', [effectiveRegionId]);
+  const [regionRows] = await pool.query('SELECT * FROM Region WHERE region_id = ?', [effectiveRegionId]);
   if (regionRows.length === 0) {
     const error: any = new Error(`Unknown Region: ${effectiveRegionId}`);
     error.statusCode = 400;
@@ -111,7 +115,7 @@ export async function evaluateCompliance(
   const startTime = new Date();
   let evaluationId: number = 0;
   try {
-  const [evalResult] = await pool.query<mysql.ResultSetHeader>(
+  const [evalResult] = await pool.query(
     'INSERT INTO COMPLIANCE_EVALUATION_TRACE (product_id, start_time) VALUES (?, ?)',
     [productId, startTime]
   );
@@ -140,10 +144,6 @@ export async function evaluateCompliance(
   for (const row of configRows as any[]) {
      engineConfig[row.config_key] = parseInt(row.config_value, 10);
   }
-  const OCR_MIN_CONFIDENCE = engineConfig['OCR_MIN_CONFIDENCE'] || 60;
-  const LOW_TRUST_THRESHOLD = engineConfig['LOW_TRUST_THRESHOLD'] || 60;
-  const HIGH_TRUST_THRESHOLD = engineConfig['HIGH_TRUST_THRESHOLD'] || 85;
-  const MANUAL_REVIEW_THRESHOLD = engineConfig['MANUAL_REVIEW_THRESHOLD'] || 80;
 
   // Update trace with uploaded documents
   const docIds = documents.map((d: any) => d.document_id);
@@ -498,6 +498,10 @@ export async function evaluateCompliance(
       const fieldValue = fieldData !== undefined && fieldData !== null ? String(fieldData) : null;
       let extractedValue = fieldValue;
 
+      const evidenceUsedArr: string[] = [];
+      let matchedOCRText = 'None';
+      let ruleConfidence = 100;
+
       // Ensure we don't process further if we're skipping
       if (status === 'NOT_APPLICABLE' || status === 'NOT_EXECUTED') {
          // jump to end of rule evaluation
@@ -512,7 +516,6 @@ export async function evaluateCompliance(
       
       let hasRequiredDocuments = true;
       let missingDocNames: string[] = [];
-      const evidenceUsedArr: string[] = [];
       
       const requiredTypeNames = (evidenceRows as any[]).map(r => r.document_type_needed);
       const matchingDocs = documents.filter(d => requiredTypeNames.includes(d.document_type) && d.status !== 'FAILED');
@@ -527,9 +530,6 @@ export async function evaluateCompliance(
            evidenceUsedArr.push(foundDoc.original_filename);
         }
       }
-      
-      let matchedOCRText = 'None';
-      let ruleConfidence = 100;
 
       if (!hasRequiredDocuments) {
         passed = false;

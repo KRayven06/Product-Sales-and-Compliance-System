@@ -729,3 +729,12 @@ END //
 DELIMITER ;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ==========================================
+-- PERFORMANCE INDICES
+-- ==========================================
+CREATE INDEX idx_cr_product_time ON Compliance_Report (product_id, timestamp);
+CREATE INDEX idx_cet_product_time ON COMPLIANCE_EVALUATION_TRACE (product_id, start_time);
+CREATE INDEX idx_sale_date ON Sale (sale_date);
+CREATE INDEX idx_sp_sale_id ON Sale_Product (sale_id);
+CREATE INDEX idx_sp_product_id ON Sale_Product (product_id);

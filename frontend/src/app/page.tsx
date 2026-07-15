@@ -231,10 +231,10 @@ export default function Dashboard() {
       {/* KPI CARDS */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {[
-          { label: 'Total Products', value: summary.total_products, icon: <Package className="w-4 h-4 text-muted-foreground" />, sub: `${summary.compliant} cleared · ${parseInt(summary.non_compliant || 0) + parseInt(summary.partially_compliant || 0)} flagged · ${summary.pending} pending` },
+          { label: 'Total Products', value: summary.total_products.toLocaleString('en-US'), icon: <Package className="w-4 h-4 text-muted-foreground" />, sub: `${summary.compliant} cleared · ${parseInt(summary.non_compliant || 0) + parseInt(summary.partially_compliant || 0)} flagged · ${summary.pending} pending` },
           { label: 'Compliance Rate', value: `${compRate}%`, icon: <ShieldCheck className="w-4 h-4 text-success" />, sub: `${summary.compliant} of ${summary.total_products} products`, valColor: 'text-foreground' },
-          { label: 'Failed Rules', value: summary.violations || 0, icon: <ShieldAlert className="w-4 h-4 text-destructive" />, sub: 'Detected system-wide', valColor: summary.violations > 0 ? 'text-destructive' : 'text-foreground' },
-          { label: 'Sales Transactions', value: summary.sales_count, icon: <ShoppingCart className="w-4 h-4 text-muted-foreground" />, sub: 'Processed all time' },
+          { label: 'Failed Rules', value: (summary.violations || 0).toLocaleString('en-US'), icon: <ShieldAlert className="w-4 h-4 text-destructive" />, sub: 'Detected system-wide', valColor: summary.violations > 0 ? 'text-destructive' : 'text-foreground' },
+          { label: 'Sales Transactions', value: summary.sales_count.toLocaleString('en-US'), icon: <ShoppingCart className="w-4 h-4 text-muted-foreground" />, sub: 'Processed all time' },
           { label: 'Total Revenue', value: `$${parseInt(summary.revenue).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`, icon: <DollarSign className="w-4 h-4 text-muted-foreground" />, sub: 'Earned' }
         ].map((kpi, i) => (
           <Card key={i} className="bg-surface shadow-sm border-border overflow-hidden hover:shadow-md transition-all duration-200 hover:-translate-y-0.5">
@@ -284,7 +284,7 @@ export default function Dashboard() {
                     <XAxis dataKey="date" stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
                     <YAxis stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} tickFormatter={v => `$${v}`} dx={-10} />
                     <Tooltip content={<CustomTooltip formatter={(v: any) => `$${parseFloat(v).toFixed(2)}`} />} cursor={{ stroke: theme === 'dark' ? '#2A2A30' : '#E2E8F0', strokeWidth: 1, strokeDasharray: '4 4' }} />
-                    <Area type="monotone" dataKey="amount" name="Revenue" stroke="#2563EB" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" activeDot={{ r: 6, fill: '#fff', stroke: '#2563EB', strokeWidth: 2 }} dot={false} strokeLinecap="round" strokeLinejoin="round" />
+                    <Area isAnimationActive={false} type="monotone" dataKey="amount" name="Revenue" stroke="#2563EB" strokeWidth={3} fillOpacity={1} fill="url(#colorRevenue)" activeDot={{ r: 6, fill: '#fff', stroke: '#2563EB', strokeWidth: 2 }} dot={false} strokeLinecap="round" strokeLinejoin="round" />
                   </AreaChart>
                 </ResponsiveContainer>
               ) : (
@@ -309,7 +309,7 @@ export default function Dashboard() {
                       { name: 'Partially Compliant', value: parseInt(summary.partially_compliant) || 0, color: getSemanticColor('PARTIALLY_COMPLIANT') },
                       { name: 'Non-Compliant', value: parseInt(summary.non_compliant) || 0, color: getSemanticColor('NON_COMPLIANT') },
                       { name: 'Pending', value: parseInt(summary.pending) || 0, color: getSemanticColor('PENDING') }
-                    ].filter(d => d.value > 0)} cx="50%" cy="50%" innerRadius={70} outerRadius={85} paddingAngle={2} dataKey="value" stroke="none">
+                    ].filter(d => d.value > 0)} isAnimationActive={false} cx="50%" cy="50%" innerRadius={70} outerRadius={85} paddingAngle={2} dataKey="value" stroke="none">
                     {[
                       { name: 'Compliant', value: parseInt(summary.compliant) || 0, color: getSemanticColor('COMPLIANT') },
                       { name: 'Partially Compliant', value: parseInt(summary.partially_compliant) || 0, color: getSemanticColor('PARTIALLY_COMPLIANT') },
@@ -451,7 +451,7 @@ export default function Dashboard() {
                   <XAxis dataKey="name" stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
                   <YAxis stroke={axisLineColor} tick={{ fill: axisColor, fontSize: 11 }} axisLine={false} tickLine={false} allowDecimals={false} dx={-10} />
                   <Tooltip content={<CustomTooltip />} cursor={{ fill: theme === 'dark' ? '#2A2A30' : '#E2E8F0', opacity: 0.4 }} />
-                  <Bar dataKey="total" shape={<CustomStackedBar topKey="compliant" bottomKey="nonCompliant" topColor={getSemanticColor('Compliant')} bottomColor={getSemanticColor('Non-Compliant')} />} maxBarSize={24} />
+                  <Bar isAnimationActive={false} dataKey="total" shape={<CustomStackedBar topKey="compliant" bottomKey="nonCompliant" topColor={getSemanticColor('Compliant')} bottomColor={getSemanticColor('Non-Compliant')} />} maxBarSize={24} />
                 </BarChart>
               </ResponsiveContainer>
               <div className="flex justify-center gap-4 text-[11px] md:text-xs font-medium text-muted-foreground mt-2 whitespace-nowrap">

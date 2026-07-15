@@ -13,7 +13,7 @@ export const CustomStackedBar = (props: any) => {
   const radius = 6;
   
   // Create a unique ID for the clip path
-  const id = React.useId().replace(/:/g, '');
+  const id = Math.random().toString(36).substring(2, 9);
   
   // Custom path with rounded top corners and flat bottom
   const getPath = (x: number, y: number, width: number, height: number, radius: number) => {

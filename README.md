@@ -1,81 +1,70 @@
-<h1 align="center">Aegis Compliance</h1>
+# Aegis Compliance
 
-<p align="center">
-  <em>A deterministic compliance engine ensuring audit-ready product validation and regulatory adherence.</em>
-</p>
+Aegis Compliance is a platform for managing regulatory risk. It parses compliance documents and validates them against standard rules to ensure products meet legal requirements before sale.
 
-Aegis Compliance provides a strict, rules-based environment for managing enterprise regulatory risk. By automatically extracting data from compliance documents via OCR and executing it against predefined heuristic conditions, Aegis ensures that every product in your pipeline meets all necessary legal standards before it ever reaches the market. It prioritizes absolute determinism, transparency, and full auditability—giving compliance officers complete confidence in every automated decision.
+---
 
-## Key Features
+## Features
 
-- **Automated OCR Parsing**: Integrates directly with AWS Textract to rapidly extract structural data and text from uploaded certificates, PDFs, and images.
-- **Heuristic Compliance Validation**: Scans extracted document text against registered product names and required certificate criteria to automatically determine a pass/fail status deterministically.
-- **Centralized Evidence System**: All uploaded compliance documents and parsed results are securely stored and linked directly to their specific product profile.
-- **Real-Time Pipeline Visibility**: A centralized dashboard provides an immediate overview of the compliance status (Pending, Approved, Rejected) of all registered products across the system.
-- **Sales Readiness Verification**: Ensures that only products which have successfully passed all automated compliance checks are marked as ready for the sales pipeline.
-- **Role-Based Access**: Segregated workflows and permissions for Administrators and standard Product Vendors.
+- **Data Parsing**: Extracts data from certificates and PDFs using AWS Textract.
+- **Rule Validation**: Evaluates extracted data against regulatory criteria.
+- **Evidence Storage**: Secures compliance documentation linked to products.
+- **Visibility Dashboard**: Centralized UI for compliance health tracking.
+- **Role-Based Access**: Distinct workflows for Administrators and Vendors.
+
+---
 
 ## Tech Stack
 
-- **Framework:** [Next.js 15](https://nextjs.org/) (App Router)
-- **Language:** [TypeScript](https://www.typescriptlang.org/)
-- **Styling:** [Tailwind CSS](https://tailwindcss.com/) + [Shadcn UI](https://ui.shadcn.com/)
-- **Database:** [MySQL](https://www.mysql.com/) 
-- **Cloud & OCR Integration:** [AWS S3](https://aws.amazon.com/s3/) & [AWS Textract](https://aws.amazon.com/textract/)
-- **State & Auth:** React Context + Hooks (Custom Provider)
-- **Icons:** [Lucide React](https://lucide.dev/)
+- **Frontend**: Next.js 14, React 18, Tailwind CSS, Shadcn UI
+- **Backend**: Node.js, Express.js, TypeScript
+- **Database**: MySQL 8.0
+- **Cloud**: AWS S3, AWS Textract, Docker Compose
 
-## Project Structure
+---
 
-```text
-aegis-compliance
-├── frontend/           # Next.js frontend application (UI & Client Logic)
-│   ├── src/app/        # App Router pages & layouts
-│   └── src/components/ # Reusable Shadcn UI & layout components
-└── backend/            # Node.js / Express backend server
-    ├── src/controllers/# API route controllers
-    ├── src/services/   # Core logic (Textract, Compliance evaluation)
-    └── src/scripts/    # Database initialization scripts
+## Local Setup
+
+### 1. Clone the repository
+```bash
+git clone https://github.com/your-username/aegis-compliance.git
+cd aegis-compliance
 ```
 
-## Quick Start
+### 2. Backend Initialization
+```bash
+cd backend
+npm install
+npm run db:init
+npm run dev
+```
 
-Follow these steps to set up the project locally.
+### 3. Frontend Initialization
+```bash
+cd ../frontend
+npm install
+npm run dev
+```
 
-### Prerequisites
+---
 
-- [Node.js 18+](https://nodejs.org/)
-- MySQL Server (Local or hosted)
-- AWS Account with S3 and Textract access (IAM API Keys)
+## Deployment
 
-### Installation
+The application is containerized for easy deployment via Docker Compose.
 
-1. **Clone the repository:**
+1. Clone the repository on your server.
+2. Copy `.env.example` to `.env` and fill in your database and AWS credentials.
+3. Run Docker Compose:
    ```bash
-   git clone https://github.com/your-username/aegis-compliance.git
-   cd aegis-compliance
+   docker compose up -d --build
    ```
 
-2. **Backend Setup:**
-   ```bash
-   cd backend
-   npm install
-   ```
-   - Create a `.env` file in the `backend/` directory. Configure your MySQL credentials, AWS keys, and S3 bucket details.
-   - Initialize the database:
-   ```bash
-   npm run db:init
-   npm run dev
-   ```
+*Note: The database schema and performance indexes are generated automatically on first startup.*
 
-3. **Frontend Setup:**
-   ```bash
-   cd ../frontend
-   npm install
-   ```
-   - Create a `.env.local` file in the `frontend/` directory (if required).
-   ```bash
-   npm run dev
-   ```
+### AWS Requirements
 
-The frontend will be available at `http://localhost:3000` and the backend at `http://localhost:5000`.
+Ensure your IAM user has the following permissions:
+- **S3**: `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`
+- **Textract**: `textract:AnalyzeDocument`, `textract:DetectDocumentText`
+
+Set your S3 Bucket CORS policy to allow `GET` and `PUT` methods from your domain.

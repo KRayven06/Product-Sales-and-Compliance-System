@@ -142,13 +142,16 @@ export const getGraphData = asyncHandler(async (req: any, res: Response) => {
 
   const [salesTrend] = await pool.query(`
     WITH CS AS (${getComplianceSummaryQueryIsolated()})
-    SELECT DATE(s.sale_date) as date, SUM(sp.quantity * sp.unit_price) as revenue
-    FROM Sale s
-    JOIN Sale_Product sp ON s.sale_id = sp.sale_id
-    JOIN CS ON sp.product_id = CS.product_id
-    GROUP BY DATE(s.sale_date)
+    SELECT * FROM (
+      SELECT DATE(s.sale_date) as date, SUM(sp.quantity * sp.unit_price) as revenue
+      FROM Sale s
+      JOIN Sale_Product sp ON s.sale_id = sp.sale_id
+      JOIN CS ON sp.product_id = CS.product_id
+      GROUP BY DATE(s.sale_date)
+      ORDER BY date DESC
+      LIMIT 7
+    ) sub
     ORDER BY date ASC
-    LIMIT 7
   `);
 
   res.json({

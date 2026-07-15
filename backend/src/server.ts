@@ -13,8 +13,13 @@ const app = express()
 const PORT = process.env.PORT || 4000
 
 // Middleware
+const allowedOrigins = ['http://localhost:3000', 'http://127.0.0.1:3000'];
+if (process.env.FRONTEND_URL) {
+  allowedOrigins.push(process.env.FRONTEND_URL);
+}
+
 app.use(cors({
-  origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
+  origin: allowedOrigins,
   credentials: true
 }))
 app.use(express.json())
@@ -64,9 +69,8 @@ async function start() {
 
  
  
-// Trigger Restart 2
- 
- 
+// Trigger Restart 4
+console.log("Reloading to trigger FORCE_RESET for Guest Products Fix");
   process.on('SIGTERM', async () => {
     await closeDb()
     server.close(() => process.exit(0))

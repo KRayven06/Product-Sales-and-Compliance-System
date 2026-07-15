@@ -103,9 +103,9 @@ export default function SalesHistoryPage() {
       {/* STAT CARDS */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {[
-          { label: 'Total Transactions', value: sales.length, icon: <Hash className="w-4 h-4 text-muted-foreground" /> },
-          { label: 'Total Revenue', value: `$${totalRevenue.toFixed(2)}`, icon: <DollarSign className="w-4 h-4 text-muted-foreground" /> },
-          { label: 'Avg. Order Value', value: `$${avgOrder.toFixed(2)}`, icon: <TrendingUp className="w-4 h-4 text-muted-foreground" /> }
+          { label: 'Total Transactions', value: sales.length.toLocaleString('en-US'), icon: <Hash className="w-4 h-4 text-muted-foreground" /> },
+          { label: 'Total Revenue', value: `$${totalRevenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: <DollarSign className="w-4 h-4 text-muted-foreground" /> },
+          { label: 'Avg. Order Value', value: `$${avgOrder.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`, icon: <TrendingUp className="w-4 h-4 text-muted-foreground" /> }
         ].map((stat, i) => (
           <Card key={i} className="bg-surface shadow-sm border-border overflow-hidden hover:-translate-y-0.5 transition-transform duration-200">
             <CardContent className="p-4 flex items-center justify-between">
@@ -220,7 +220,7 @@ export default function SalesHistoryPage() {
                       <span className="text-sm text-muted-foreground tabular-nums font-medium">{s.quantity || '1'}</span>
                     </div>
                   </td>
-                  <td className="px-6 py-4 font-medium text-foreground">${parseFloat(s.total_amount).toFixed(2)}</td>
+                  <td className="px-6 py-4 font-medium text-foreground">${parseFloat(s.total_amount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                   <td className="px-6 py-4">
                     <StatusBadge status={s.sale_status} />
                   </td>

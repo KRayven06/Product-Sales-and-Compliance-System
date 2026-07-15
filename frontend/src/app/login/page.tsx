@@ -68,7 +68,7 @@ export default function LoginPage() {
             <Shield className="w-8 h-8 text-primary fill-primary" />
           </div>
           <h1 className="text-4xl font-black tracking-tight text-foreground mb-2 text-center">Aegis Compliance</h1>
-          <p className="text-muted-foreground text-sm font-medium text-center">Automated Compliance System</p>
+          <p className="text-muted-foreground text-sm font-medium text-center italic">Enterprise-grade regulatory tracking and risk mitigation platform.</p>
         </div>
 
         <div className="bg-surface/80 backdrop-blur-xl border border-border rounded-3xl p-8 shadow-2xl transition-all duration-300">
@@ -92,7 +92,6 @@ export default function LoginPage() {
               <div className="space-y-2.5 animate-in fade-in slide-in-from-top-2 duration-300">
                 <Label htmlFor="username" className="text-foreground">Full Name</Label>
                 <div className="relative group">
-                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                   <Input 
                     id="username" 
                     type="text" 
@@ -100,7 +99,7 @@ export default function LoginPage() {
                     value={username} 
                     onChange={e => setUsername(e.target.value)} 
                     required={!isLoginMode}
-                    className="bg-background/50 border-border pl-10 h-12 text-foreground focus:ring-primary focus:border-primary placeholder:text-muted-foreground"
+                    className="bg-background/50 border-border px-4 h-12 text-foreground focus:ring-primary focus:border-primary placeholder:text-muted-foreground"
                   />
                 </div>
               </div>
@@ -109,7 +108,6 @@ export default function LoginPage() {
             <div className="space-y-2.5">
               <Label htmlFor="email" className="text-foreground">Work Email</Label>
               <div className="relative group">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Input 
                   id="email" 
                   type="email" 
@@ -117,7 +115,7 @@ export default function LoginPage() {
                   value={email} 
                   onChange={e => setEmail(e.target.value)} 
                   required 
-                  className="bg-background/50 border-border pl-10 h-12 text-foreground focus:ring-primary focus:border-primary placeholder:text-muted-foreground"
+                  className="bg-background/50 border-border px-4 h-12 text-foreground focus:ring-primary focus:border-primary placeholder:text-muted-foreground"
                 />
               </div>
             </div>
@@ -125,7 +123,6 @@ export default function LoginPage() {
             <div className="space-y-2.5">
               <Label htmlFor="password" className="text-foreground">Password</Label>
               <div className="relative group">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground group-focus-within:text-primary transition-colors" />
                 <Input 
                   id="password" 
                   type="password" 
@@ -133,7 +130,7 @@ export default function LoginPage() {
                   value={password} 
                   onChange={e => setPassword(e.target.value)} 
                   required 
-                  className="bg-background/50 border-border pl-10 h-12 text-foreground focus:ring-primary focus:border-primary placeholder:text-muted-foreground"
+                  className="bg-background/50 border-border px-4 h-12 text-foreground focus:ring-primary focus:border-primary placeholder:text-muted-foreground"
                 />
               </div>
             </div>

@@ -61,8 +61,8 @@ export async function generateEnterpriseSeed() {
   };
 
   const randomDate = (start: Date, end: Date) => new Date(start.getTime() + Math.random() * (end.getTime() - start.getTime()));
-  const startDate = new Date('2022-01-01');
-  const endDate = new Date('2026-06-01');
+  const endDate = new Date();
+  const startDate = new Date(endDate.getTime() - (120 * 24 * 60 * 60 * 1000)); // 4 months ago
 
   // Generate Users
   console.log('Generating Users...');
@@ -115,7 +115,7 @@ export async function generateEnterpriseSeed() {
   }
 
   // Generate Sales
-  for (let i = 1; i <= 250; i++) {
+  for (let i = 2000; i < 3500; i++) {
     const userId = Math.floor(Math.random() * 14) + 2;
     const sDate = randomDate(startDate, endDate);
     const regionId = pickWeighted([1, 2, 3, 4], regionWeights);

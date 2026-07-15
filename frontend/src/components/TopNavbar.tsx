@@ -147,12 +147,12 @@ export function TopNavbar({ user, logout }: { user: any, logout: () => void }) {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             onFocus={handleSearchFocus}
-            className="w-full pl-10 pr-4 py-2 bg-muted/30 border-transparent hover:bg-muted/50 focus:bg-background focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all rounded-full text-sm"
+            className="w-full pl-10 pr-4 py-2 bg-muted/30 border-border hover:bg-muted/50 focus:bg-background focus:border-primary/50 focus:ring-4 focus:ring-primary/10 transition-all rounded-full text-sm"
           />
           
           {/* Search Dropdown */}
           {isSearchFocused && (searchQuery.trim() !== '') && (
-            <div className="absolute top-full mt-2 w-full bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+            <div className="absolute top-full mt-2 w-full bg-surface border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
               {allData === null ? (
                 <div className="p-4 text-center text-sm text-muted-foreground">Loading...</div>
               ) : !hasResults ? (

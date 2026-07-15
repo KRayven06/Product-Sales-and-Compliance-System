@@ -80,10 +80,8 @@ export default function CreateProductPage() {
     try {
       setBootstrapLoading(true)
       setBootstrapError(false)
-      console.log('[REFERENCE] Loading bootstrap...')
       const data = await referenceService.getBootstrap()
       setBootstrap(data)
-      console.log(`[REFERENCE] Loaded\n${data.domains.length} domains\n${data.regions.length} regions\n${data.documentTypes.length} document types`)
     } catch (e) {
       console.error(e)
       setBootstrapError(true)

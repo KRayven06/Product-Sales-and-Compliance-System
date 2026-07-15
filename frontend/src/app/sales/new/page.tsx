@@ -126,7 +126,7 @@ export default function CreateSalePage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
         {/* LEFT: FORM (2 cols) */}
-        <Card className="lg:col-span-2 bg-card shadow-sm border-border overflow-hidden">
+        <Card className="lg:col-span-2 bg-surface shadow-sm border-border overflow-hidden">
           <CardHeader className="bg-muted/10 border-b p-6">
             <CardTitle className="text-lg flex items-center gap-2">
               <Package className="w-5 h-5 text-primary" /> Transaction Details
@@ -260,7 +260,7 @@ export default function CreateSalePage() {
         {/* RIGHT: COMPLIANCE PANEL (3 cols) */}
         <div className="lg:col-span-3 space-y-6">
           {/* PRODUCT INFO */}
-          <Card className="bg-card shadow-sm border-border overflow-hidden">
+          <Card className="bg-surface shadow-sm border-border overflow-hidden">
             <CardHeader className="bg-muted/10 border-b p-5">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Package className="w-4 h-4 text-primary" /> Product Details
@@ -301,7 +301,7 @@ export default function CreateSalePage() {
           </Card>
 
           {/* COMPLIANCE BREAKDOWN */}
-          <Card className="bg-card shadow-sm border-border overflow-hidden">
+          <Card className="bg-surface shadow-sm border-border overflow-hidden">
             <CardHeader className="bg-muted/10 border-b p-5">
               <CardTitle className="text-sm flex items-center gap-2">
                 <Scale className="w-4 h-4 text-primary" /> Compliance Breakdown

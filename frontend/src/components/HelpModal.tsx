@@ -26,7 +26,7 @@ export function HelpModal({ isOpen, onClose }: { isOpen: boolean; onClose: () =>
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-background/80 backdrop-blur-sm animate-in fade-in duration-200">
       <div 
         ref={modalRef}
-        className="w-full max-w-4xl max-h-[85vh] bg-card border border-border rounded-xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 duration-300"
+        className="w-full max-w-4xl max-h-[85vh] bg-surface border border-border rounded-xl shadow-2xl flex flex-col overflow-hidden animate-in slide-in-from-bottom-4 duration-300"
       >
         <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-muted/10 shrink-0">
           <div>

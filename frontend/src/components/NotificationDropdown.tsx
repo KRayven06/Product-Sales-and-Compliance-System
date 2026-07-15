@@ -31,7 +31,7 @@ export function NotificationDropdown({
   if (!isOpen) return null
 
   return (
-    <div ref={panelRef} className="absolute right-0 top-full mt-2 w-96 bg-card border border-border rounded-xl shadow-xl z-[100] overflow-hidden">
+    <div ref={panelRef} className="absolute right-0 top-full mt-2 w-96 bg-surface border border-border rounded-xl shadow-xl z-[100] overflow-hidden">
       <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-muted/10">
         <span className="text-sm font-bold text-foreground">Compliance Alerts</span>
         <div className="flex items-center gap-2">

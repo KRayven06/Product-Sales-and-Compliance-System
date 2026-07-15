@@ -12,7 +12,7 @@ import { useToast } from '@/components/ui/toast'
 export default function ProfilePage() {
   const { user, login, logout } = useAuth()
   const router = useRouter()
-  const { toast } = useToast()
+  const { success } = useToast()
 
   const [isEditing, setIsEditing] = useState(false)
   const [formData, setFormData] = useState({
@@ -26,11 +26,10 @@ export default function ProfilePage() {
     // We update the local context/sessionStorage to simulate a backend update
     login({ ...user, username: formData.username, email: formData.email })
     setIsEditing(false)
-    toast({
-      title: "Profile Updated",
-      description: "Your personal details have been saved successfully.",
-      icon: <CheckCircle2 className="w-5 h-5 text-success" />
-    })
+    success(
+      "Profile Updated",
+      "Your personal details have been saved successfully."
+    )
   }
 
   if (user.isGuest) {
@@ -44,7 +43,7 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <Card className="bg-card shadow-sm border-border overflow-hidden">
+        <Card className="bg-surface shadow-sm border-border overflow-hidden">
           <CardHeader className="bg-muted/10 border-b py-4">
             <CardTitle className="text-sm flex items-center gap-2"><ShieldAlert className="w-4 h-4 text-amber-500" /> Guest Session Limits</CardTitle>
           </CardHeader>

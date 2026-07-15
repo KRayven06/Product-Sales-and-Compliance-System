@@ -235,10 +235,13 @@ export default function CreateProductPage() {
         <div className="mb-8">
           <div className="flex items-center justify-between relative z-10">
             {STEPS.map((step, i) => (
-              <div key={step} className="flex flex-col items-center gap-2 relative z-10 px-2 bg-background/50">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 text-sm font-medium transition-colors bg-background
+              <div key={step} className="flex flex-col items-center gap-2 relative z-10">
+                <div 
+                  className={`w-8 h-8 rounded-full flex items-center justify-center border-2 text-sm font-medium transition-colors
                   ${i < currentStep ? 'bg-primary border-primary text-primary-foreground' : 
-                    i === currentStep ? 'border-primary text-primary' : 'border-muted text-muted-foreground'}`}>
+                    i === currentStep ? 'border-primary text-primary' : 'border-muted text-muted-foreground'}`}
+                  style={{ backgroundColor: i < currentStep ? undefined : 'hsl(var(--background))' }}
+                >
                   {i < currentStep ? <Check className="w-4 h-4" /> : i + 1}
                 </div>
                 <span className={`text-xs font-medium ${i <= currentStep ? 'text-foreground' : 'text-muted-foreground'}`}>

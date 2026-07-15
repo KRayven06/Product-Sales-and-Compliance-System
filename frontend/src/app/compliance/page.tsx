@@ -140,7 +140,7 @@ export default function ComplianceCenter() {
       if (sortConfig.key === 'critical') {
         return b.critical_count - a.critical_count || b.high_count - a.high_count || new Date(b.check_date).getTime() - new Date(a.check_date).getTime()
       }
-      let av = a[sortConfig.key], bv = b[sortConfig.key]
+      let av = a[sortConfig.key as keyof typeof a] as any, bv = b[sortConfig.key as keyof typeof b] as any
       if (sortConfig.key === 'check_date') { av = new Date(av).getTime(); bv = new Date(bv).getTime() }
       if (av < bv) return sortConfig.direction === 'asc' ? -1 : 1
       if (av > bv) return sortConfig.direction === 'asc' ? 1 : -1
@@ -207,7 +207,7 @@ export default function ComplianceCenter() {
       </div>
 
       {/* SUMMARY CARDS */}
-      <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-6 gap-4">
         {[
           { label: 'Total Products', value: stats.total, icon: <Eye className="w-4 h-4 text-muted-foreground" /> },
           { label: 'Compliant', value: stats.compliant, icon: <ShieldCheck className="w-4 h-4 text-success" /> },

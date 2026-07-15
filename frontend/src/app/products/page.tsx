@@ -186,7 +186,7 @@ export default function ProductsPage() {
         </div>
 
         {/* STAT CARDS */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
           {[
             { label: 'Total Products', value: products.length, icon: <Package className="w-4 h-4 text-muted-foreground" /> },
             { label: 'Compliant', value: products.filter(p => getDerivedStatus(p.compliance_status) === 'COMPLIANT').length, icon: <ShieldCheck className="w-4 h-4 text-success" /> },

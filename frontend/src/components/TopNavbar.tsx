@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react'
-import { Shield, Bell, Search, Command, Package, ShoppingCart, ShieldAlert, X } from "lucide-react"
+import { Shield, Bell, Search, Command, Package, ShoppingCart, ShieldAlert, X, Menu } from "lucide-react"
 import { NotificationDropdown } from "@/components/NotificationDropdown"
 import { SearchInput } from '@/components/ui/search-input'
 import { useRouter } from 'next/navigation'
 
-export function TopNavbar({ user, logout }: { user: any, logout: () => void }) {
+export function TopNavbar({ user, logout, toggleMobileMenu }: { user: any, logout: () => void, toggleMobileMenu?: () => void }) {
   const [notifOpen, setNotifOpen] = useState(false)
   const [alerts, setAlerts] = useState<any[]>([])
   const [readAlerts, setReadAlerts] = useState<Set<string>>(new Set())
@@ -132,9 +132,14 @@ export function TopNavbar({ user, logout }: { user: any, logout: () => void }) {
   const hasResults = searchResults.products.length > 0 || searchResults.sales.length > 0 || searchResults.compliance.length > 0
 
   return (
-    <header className="h-16 flex items-center justify-between px-6 border-b border-border bg-surface shrink-0">
-      {/* Left Area (Empty now since Logo moved to Sidebar, but keeping a flex placeholder) */}
-      <div className="w-10"></div>
+    <header className="h-16 flex items-center justify-between px-4 md:px-6 border-b border-border bg-surface shrink-0">
+      {/* Left Area: Mobile Hamburger */}
+      <div className="w-10 md:hidden flex items-center">
+        <button onClick={toggleMobileMenu} className="text-muted-foreground hover:text-foreground p-1 -ml-1">
+          <Menu className="w-6 h-6" />
+        </button>
+      </div>
+      <div className="w-10 hidden md:block"></div>
       
       {/* Center Area: Global Search */}
       <div className="flex-1 flex justify-center max-w-2xl mx-auto px-4 relative" ref={searchRef}>

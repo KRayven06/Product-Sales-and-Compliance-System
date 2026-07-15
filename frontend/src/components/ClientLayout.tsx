@@ -11,6 +11,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
   const isLoginPage = pathname === '/login'
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
 
   useEffect(() => {
     if (!isAuthenticated && !isLoginPage) {
@@ -22,11 +23,17 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
   if (!isAuthenticated) return null
 
   return (
-    <div className="flex h-screen overflow-hidden">
-      <Sidebar pathname={pathname} isAdmin={isAdmin} />
+    <div className="flex h-screen overflow-hidden relative">
+      {isMobileMenuOpen && (
+        <div 
+          className="fixed inset-0 bg-background/80 backdrop-blur-sm z-40 md:hidden" 
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+      <Sidebar pathname={pathname} isAdmin={isAdmin} isMobileOpen={isMobileMenuOpen} closeMobile={() => setIsMobileMenuOpen(false)} />
       
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
-        <TopNavbar user={user} logout={logout} />
+        <TopNavbar user={user} logout={logout} toggleMobileMenu={() => setIsMobileMenuOpen(true)} />
         
         <main className="flex-1 overflow-auto overscroll-none bg-background p-4 md:p-8">
           {children}

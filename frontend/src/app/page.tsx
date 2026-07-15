@@ -229,7 +229,7 @@ export default function Dashboard() {
       </div>
 
       {/* KPI CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         {[
           { label: 'Total Products', value: summary.total_products.toLocaleString('en-US'), icon: <Package className="w-4 h-4 text-muted-foreground" />, sub: `${summary.compliant} cleared · ${parseInt(summary.non_compliant || 0) + parseInt(summary.partially_compliant || 0)} flagged · ${summary.pending} pending` },
           { label: 'Compliance Rate', value: `${compRate}%`, icon: <ShieldCheck className="w-4 h-4 text-success" />, sub: `${summary.compliant} of ${summary.total_products} products`, valColor: 'text-foreground' },
@@ -255,7 +255,7 @@ export default function Dashboard() {
 
         {/* ROW 1: Revenue (8col) + Compliance Overview (4col) */}
         <Card className="lg:col-span-8 bg-surface shadow-sm border-border">
-          <CardHeader className="py-5 px-6 flex flex-row items-center justify-between">
+          <CardHeader className="py-5 px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
             <CardTitle className="text-sm font-medium text-foreground flex items-center gap-2">Revenue Over Time</CardTitle>
             <div className="flex items-center gap-2">
               <button onClick={handlePrevMonth} className="p-1 hover:bg-muted rounded-md transition-colors" title="Previous Month">

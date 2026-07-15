@@ -1,18 +1,10 @@
 <h1 align="center">Aegis Compliance</h1>
 
 <p align="center">
-  <em>An enterprise-grade operating system designed to automate regulatory adherence and streamline product registration.</em>
+  <em>A deterministic compliance engine ensuring audit-ready product validation and regulatory adherence.</em>
 </p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Next.js-15-black?style=for-the-badge&logo=next.js" alt="Next.js" />
-  <img src="https://img.shields.io/badge/TypeScript-Ready-blue?style=for-the-badge&logo=typescript" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Tailwind-CSS-38B2AC?style=for-the-badge&logo=tailwind-css" alt="Tailwind CSS" />
-  <img src="https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql" alt="MySQL" />
-  <img src="https://img.shields.io/badge/AWS-Textract-232F3E?style=for-the-badge&logo=amazon-aws" alt="AWS Textract" />
-</p>
-
-Aegis Compliance is a deterministic compliance engine that automates the verification of products against regulatory standards. It utilizes Optical Character Recognition (OCR) to parse uploaded compliance certificates and executes heuristic rule checks to determine product clearance status automatically. It guarantees an auditable, trackable, and transparent compliance pipeline without relying on the unpredictability of generative tools.
+Aegis Compliance provides a strict, rules-based environment for managing enterprise regulatory risk. By automatically extracting data from compliance documents via OCR and executing it against predefined heuristic conditions, Aegis ensures that every product in your pipeline meets all necessary legal standards before it ever reaches the market. It prioritizes absolute determinism, transparency, and full auditability—giving compliance officers complete confidence in every automated decision.
 
 ## Key Features
 

@@ -99,7 +99,6 @@ export async function evaluateCompliance(
     throw error;
   }
   const domainId = domainRows[0].domain_id;
-  console.log(`\n[REFERENCE]\nDomain\n${domainName}\nvalidated`);
 
   // 3. Validate Region exists
   const effectiveRegionId = regionId || 1;
@@ -109,7 +108,6 @@ export async function evaluateCompliance(
     error.statusCode = 400;
     throw error;
   }
-  console.log(`\n[REFERENCE]\nRegion\n${regionRows[0].region_name}\nvalidated`);
   
   // Create Trace
   const startTime = new Date();
@@ -133,10 +131,8 @@ export async function evaluateCompliance(
     violations: []
   };
 
-  console.log(`[EVALUATE] Fetching documents for product ${productId}`);
   const [docs] = await pool.query('SELECT * FROM Document WHERE product_id = ?', [productId]);
   let documents: any[] = docs;
-  console.log(`[EVALUATE] Number of linked documents: ${documents.length}`);
 
   // Fetch Global Configuration
   const [configRows] = await pool.query('SELECT config_key, config_value FROM RKMS_CONFIGURATION');
@@ -156,7 +152,6 @@ export async function evaluateCompliance(
   const duplicateResults = resolveDuplicateEvidence(documents);
   const ignoredDocIds = duplicateResults.filter(r => r.ignored).map(r => r.documentId);
   if (ignoredDocIds.length > 0) {
-     console.log(`[PIPELINE] Ignoring ${ignoredDocIds.length} duplicate documents.`);
      documents = documents.filter(d => !ignoredDocIds.includes(d.document_id));
   }
 
@@ -165,7 +160,6 @@ export async function evaluateCompliance(
   const expiryResults = await validateDocumentExpiry(pool, documents);
   const invalidDocIds = expiryResults.filter(r => r.status === 'EXPIRED' || r.status === 'NOT_YET_EFFECTIVE').map(r => r.documentId);
   if (invalidDocIds.length > 0) {
-     console.log(`[PIPELINE] Ignoring ${invalidDocIds.length} expired/invalid documents.`);
      documents = documents.filter(d => !invalidDocIds.includes(d.document_id));
   }
 

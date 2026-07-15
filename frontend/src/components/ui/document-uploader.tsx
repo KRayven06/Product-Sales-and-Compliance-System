@@ -46,7 +46,7 @@ export function DocumentUploader({ documentType, isMandatory, onUploadComplete, 
       if (res.success) {
         setProgress(100)
         setStatus('COMPLETE')
-        onUploadComplete(res)
+        onUploadComplete({ ...res, documentType, fileName: selected.name })
       } else {
         throw new Error(res.error || "Failed to upload document")
       }

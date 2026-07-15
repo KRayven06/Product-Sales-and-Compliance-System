@@ -6,9 +6,7 @@ const textractClient = new TextractClient({ region: process.env.AWS_REGION || 'u
 const s3Client = new S3Client({ region: process.env.AWS_REGION || 'us-east-1' });
 
 export async function extractDocument(pool: any, documentId: number) {
-  console.log(`[TEXTRACT] Service started for document ${documentId}`);
   // 1. Fetch Document from DB
-  console.log(`[TEXTRACT] Reading document from DB`);
   const [docRows] = await pool.query('SELECT * FROM Document WHERE document_id = ?', [documentId]);
   if (docRows.length === 0) throw new Error(`Document ${documentId} not found`);
   const doc = docRows[0];
@@ -33,10 +31,6 @@ export async function extractDocument(pool: any, documentId: number) {
 
   try {
     // 3. Call AWS Textract
-    console.log(`[TEXTRACT] Reading object from S3 and Sending AnalyzeDocumentCommand`);
-    console.log(`[TEXTRACT_DEBUG] Bucket: ${doc.s3_bucket}`);
-    console.log(`[TEXTRACT_DEBUG] Key: ${doc.s3_key}`);
-    console.log(`[TEXTRACT_DEBUG] Region: ${process.env.AWS_REGION}`);
 
     const command = new AnalyzeDocumentCommand({
       Document: {
@@ -49,7 +43,6 @@ export async function extractDocument(pool: any, documentId: number) {
     });
 
     const response = await textractClient.send(command);
-    console.log(`[TEXTRACT] AWS response received. Blocks:`, response.Blocks?.length);
 
     // 4. Calculate Metadata
     const blocks = response.Blocks || [];
@@ -81,8 +74,6 @@ export async function extractDocument(pool: any, documentId: number) {
     // 5. Save JSON to S3
     const resultS3Bucket = doc.s3_bucket; // Use the same bucket for results
     const resultS3Key = `textract-output/${documentId}-${uuidv4()}.json`;
-
-    console.log(`[TEXTRACT] Uploading JSON to S3`);
     await s3Client.send(new PutObjectCommand({
       Bucket: resultS3Bucket,
       Key: resultS3Key,
@@ -91,7 +82,6 @@ export async function extractDocument(pool: any, documentId: number) {
     }));
 
     // 6. Update Document and OCR_JOB
-    console.log(`[TEXTRACT] Updating OCR_JOB and Document tables`);
     const duration = Date.now() - startTime;
     const textractJobId = response.DocumentMetadata?.Pages ? 'SYNC_ANALYZE' : 'UNKNOWN';
     const awsRequestId = response.$metadata?.requestId || 'UNKNOWN';
@@ -122,7 +112,6 @@ export async function extractDocument(pool: any, documentId: number) {
       `UPDATE OCR_JOB SET status = 'COMPLETED', finished_at = CURRENT_TIMESTAMP, duration_ms = ?, pages_processed = ?, blocks_processed = ?, confidence_average = ?, aws_request_id = ? WHERE job_id = ?`,
       [duration, pageCount, blocksCount, confidenceAverage, awsRequestId, jobId]
     );
-    console.log(`[TEXTRACT] Completed successfully for doc ${documentId}`);
 
     return { success: true, s3Key: resultS3Key, metadata: { pageCount, blocksCount, tablesCount, formsCount, wordsCount, lineCount, confidenceAverage } };
 

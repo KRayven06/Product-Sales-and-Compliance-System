@@ -76,7 +76,8 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
     res.json({
       success: true,
       documentId,
-      status: 'UPLOADED'
+      status: 'UPLOADED',
+      originalFilename // Include this in response so frontend gets the actual filename
     });
   } catch (error: any) {
     try { fs.appendFileSync('error_log.txt', `\n[UPLOAD S3/UPDATE ERROR] ${error.stack || error}\n`); } catch(e){}

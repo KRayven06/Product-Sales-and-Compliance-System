@@ -235,8 +235,8 @@ export default function CreateProductPage() {
         <div className="mb-8">
           <div className="flex items-center justify-between relative z-10">
             {STEPS.map((step, i) => (
-              <div key={step} className="flex flex-col items-center gap-2 relative z-10 bg-background/50 px-2">
-                <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 text-sm font-medium transition-colors
+              <div key={step} className="flex flex-col items-center gap-2 relative z-10 px-2 bg-background/50">
+                <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 text-sm font-medium transition-colors bg-background
                   ${i < currentStep ? 'bg-primary border-primary text-primary-foreground' : 
                     i === currentStep ? 'border-primary text-primary' : 'border-muted text-muted-foreground'}`}>
                   {i < currentStep ? <Check className="w-4 h-4" /> : i + 1}
@@ -432,7 +432,7 @@ export default function CreateProductPage() {
                     <h4 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">Evidence Attached</h4>
                     <ul className="space-y-1 text-sm list-disc pl-4">
                       {Object.keys(uploadedDocs).length > 0 ? Object.values(uploadedDocs).map((d: any) => (
-                        <li key={d.documentType}>{d.documentType}: <span className="text-muted-foreground truncate block">{d.fileName}</span></li>
+                        <li key={d.documentType}>{d.documentType}: <span className="text-muted-foreground truncate block">{d.originalFilename || d.fileName}</span></li>
                       )) : <li className="text-orange-500 list-none -ml-4">No documents attached</li>}
                     </ul>
                   </div>

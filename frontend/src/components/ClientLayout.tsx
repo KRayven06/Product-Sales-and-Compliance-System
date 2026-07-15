@@ -28,7 +28,7 @@ export function ClientLayout({ children }: { children: React.ReactNode }) {
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         <TopNavbar user={user} logout={logout} />
         
-        <main className="flex-1 overflow-auto bg-background p-4 md:p-8">
+        <main className="flex-1 overflow-auto overscroll-none bg-background p-4 md:p-8">
           {children}
         </main>
       </div>

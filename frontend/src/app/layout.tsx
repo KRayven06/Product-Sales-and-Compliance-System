@@ -25,7 +25,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body className={`${inter.className} min-h-screen bg-background antialiased text-foreground flex flex-col transition-colors duration-300`}>
+      <body className={`${inter.className} min-h-screen bg-background antialiased text-foreground flex flex-col overscroll-none transition-colors duration-300`}>
         <Providers>
           <ClientLayout>
             {children}

@@ -1,6 +1,7 @@
-# Aegis Compliance
-
-Aegis Compliance is a platform for managing regulatory risk. It parses compliance documents and validates them against standard rules to ensure products meet legal requirements before sale.
+<div align="center">
+  <h1>Aegis Compliance</h1>
+  <p><em>Aegis Compliance is a platform for managing regulatory risk. It parses compliance documents and validates them against standard rules to ensure products meet legal requirements before sale.</em></p>
+</div>
 
 ---
 

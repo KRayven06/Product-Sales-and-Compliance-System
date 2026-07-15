@@ -1,116 +1,89 @@
-# Aegis Compliance
-AI-Powered Legal Compliance Analysis Platform
+<h1 align="center">Aegis Compliance</h1>
 
-Key Features • Tech Stack • Getting Started • Project Structure • Contributing
+<p align="center">
+  <em>An enterprise-grade operating system designed to automate regulatory adherence and streamline product registration.</em>
+</p>
 
-Next.js TypeScript Tailwind CSS MySQL Express.js
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-15-black?style=for-the-badge&logo=next.js" alt="Next.js" />
+  <img src="https://img.shields.io/badge/TypeScript-Ready-blue?style=for-the-badge&logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Tailwind-CSS-38B2AC?style=for-the-badge&logo=tailwind-css" alt="Tailwind CSS" />
+  <img src="https://img.shields.io/badge/MySQL-Database-4479A1?style=for-the-badge&logo=mysql" alt="MySQL" />
+  <img src="https://img.shields.io/badge/AWS-Textract-232F3E?style=for-the-badge&logo=amazon-aws" alt="AWS Textract" />
+</p>
 
-Aegis Compliance connects product managers and legal teams with real-time compliance validation. Our intelligent platform uses AI to analyze product features against global regulations (GDPR, CCPA, DPDP, HIPAA, EU AI Act).
+Aegis Compliance is a deterministic compliance engine that automates the verification of products against regulatory standards. It utilizes Optical Character Recognition (OCR) to parse uploaded compliance certificates and executes heuristic rule checks to determine product clearance status automatically. It guarantees an auditable, trackable, and transparent compliance pipeline without relying on the unpredictability of generative tools.
 
 ## Key Features
-- **Dynamic Compliance Engine**: Validates product data and documents against evolving regulatory rules dynamically.
-- **Modern Aesthetic**: Clean, professional interface with robust data visualization and workflow tracking.
-- **Collaborative Workspaces**: Dedicated cases for teams to manage compliance audits, chat, and share evidence.
-- **Advanced Profiles**:
-  - **Customizable**: Upload documents, manage product portfolios.
-  - **Skill Verification**: Role-based access for Administrators and General Users.
-- **Secure Architecture**: Built with robust validation and enterprise-grade data handling.
-- **Fully Responsive**: Optimized for all devices with a mobile-first approach.
+
+- **Automated OCR Parsing**: Integrates directly with AWS Textract to rapidly extract structural data and text from uploaded certificates, PDFs, and images.
+- **Heuristic Compliance Validation**: Scans extracted document text against registered product names and required certificate criteria to automatically determine a pass/fail status deterministically.
+- **Centralized Evidence System**: All uploaded compliance documents and parsed results are securely stored and linked directly to their specific product profile.
+- **Real-Time Pipeline Visibility**: A centralized dashboard provides an immediate overview of the compliance status (Pending, Approved, Rejected) of all registered products across the system.
+- **Sales Readiness Verification**: Ensures that only products which have successfully passed all automated compliance checks are marked as ready for the sales pipeline.
+- **Role-Based Access**: Segregated workflows and permissions for Administrators and standard Product Vendors.
 
 ## Tech Stack
-- **Frontend Framework**: Next.js 15 (App Router)
-- **Backend Framework**: Express.js
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS + Shadcn UI
-- **Database**: MySQL (mysql2)
-- **State**: React Context + Hooks
-- **Icons**: Lucide React
 
-## Getting Started
+- **Framework:** [Next.js 15](https://nextjs.org/) (App Router)
+- **Language:** [TypeScript](https://www.typescriptlang.org/)
+- **Styling:** [Tailwind CSS](https://tailwindcss.com/) + [Shadcn UI](https://ui.shadcn.com/)
+- **Database:** [MySQL](https://www.mysql.com/) 
+- **Cloud & OCR Integration:** [AWS S3](https://aws.amazon.com/s3/) & [AWS Textract](https://aws.amazon.com/textract/)
+- **State & Auth:** React Context + Hooks (Custom Provider)
+- **Icons:** [Lucide React](https://lucide.dev/)
+
+## Project Structure
+
+```text
+aegis-compliance
+├── frontend/           # Next.js frontend application (UI & Client Logic)
+│   ├── src/app/        # App Router pages & layouts
+│   └── src/components/ # Reusable Shadcn UI & layout components
+└── backend/            # Node.js / Express backend server
+    ├── src/controllers/# API route controllers
+    ├── src/services/   # Core logic (Textract, Compliance evaluation)
+    └── src/scripts/    # Database initialization scripts
+```
+
+## Quick Start
+
 Follow these steps to set up the project locally.
 
 ### Prerequisites
-- Node.js 18+
-- MySQL Database (Local or Cloud)
-- Environment Variables setup
+
+- [Node.js 18+](https://nodejs.org/)
+- MySQL Server (Local or hosted)
+- AWS Account with S3 and Textract access (IAM API Keys)
 
 ### Installation
-Clone the repository
 
-```bash
-git clone https://github.com/yourusername/aegis-compliance.git
-cd aegis-compliance
-```
+1. **Clone the repository:**
+   ```bash
+   git clone https://github.com/your-username/aegis-compliance.git
+   cd aegis-compliance
+   ```
 
-### Set up Environment Variables 
-Create a `.env` file in the `backend` directory and configure the following variables:
+2. **Backend Setup:**
+   ```bash
+   cd backend
+   npm install
+   ```
+   - Create a `.env` file in the `backend/` directory. Configure your MySQL credentials, AWS keys, and S3 bucket details.
+   - Initialize the database:
+   ```bash
+   npm run db:init
+   npm run dev
+   ```
 
-```env
-# Database Connection
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_password
-DB_NAME=aegis_compliance_db
+3. **Frontend Setup:**
+   ```bash
+   cd ../frontend
+   npm install
+   ```
+   - Create a `.env.local` file in the `frontend/` directory (if required).
+   ```bash
+   npm run dev
+   ```
 
-# Server Configuration
-PORT=4000
-
-# AWS Configuration (for Documents)
-AWS_REGION=ap-south-1
-AWS_S3_BUCKET_NAME=aegis-compliance-storage
-AWS_ACCESS_KEY_ID=your_access_key
-AWS_SECRET_ACCESS_KEY=your_secret_key
-```
-
-### 1. Backend Setup
-
-```bash
-cd backend
-npm install
-npm run db:init    # Drops/Creates MySQL DB + seeds with law data
-npm run dev        # Starts Express server on http://localhost:4000
-```
-
-### 2. Frontend Setup
-
-```bash
-cd frontend
-npm install
-npm run dev        # Starts Next.js on http://localhost:3000
-```
-
-### Open the app 
-Visit `http://localhost:3000` (or the port provided in your terminal) to see the application in action. The frontend proxies `/api/*` requests to the backend.
-
-## Project Structure
-```text
-aegis-compliance/
-├── frontend/               # Root of the Next.js frontend
-│   ├── src/
-│   │   ├── app/            # App Router pages (products, risk, admin)
-│   │   ├── components/     # Reusable UI components
-│   │   ├── lib/            # Utilities and shared types
-│   │   └── services/       # API service wrappers
-│   └── package.json
-├── backend/                # Root of the Express.js API backend
-│   ├── src/
-│   │   ├── routes/         # API endpoints
-│   │   ├── controllers/    # Route handlers
-│   │   ├── services/       # Business logic (Agent pipeline, RKMS)
-│   │   ├── database/       # MySQL DB connection module
-│   │   └── server.ts       # Entry point
-│   ├── database/
-│   │   ├── schema.sql      # MySQL Database schema
-│   │   └── seed.sql        # Initial reference and test data
-│   └── package.json
-```
-
-## Contributing
-Contributions are welcome! Please fork the repository and submit a Pull Request.
-
-1. Fork the Project
-2. Create your Feature Branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your Changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the Branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
+The frontend will be available at `http://localhost:3000` and the backend at `http://localhost:5000`.

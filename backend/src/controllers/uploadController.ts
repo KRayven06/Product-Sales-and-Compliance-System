@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import { asyncHandler } from '../utils/asyncHandler';
 import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID } from 'crypto';
 import multer from 'multer';
 import { getDb } from '../database/connection';
 import mysql from 'mysql2/promise';
@@ -33,7 +33,7 @@ export const uploadDocument = asyncHandler(async (req: Request, res: Response) =
   const fileSize = file.size;
 
   const fileExtension = originalFilename.split('.').pop() || '';
-  const storedFilename = `${uuidv4()}.${fileExtension}`;
+  const storedFilename = `${randomUUID()}.${fileExtension}`;
   const s3Key = `compliance-docs/${storedFilename}`;
   const s3Url = `https://${bucketName}.s3.amazonaws.com/${s3Key}`;
   

@@ -1,6 +1,6 @@
 import { TextractClient, AnalyzeDocumentCommand } from "@aws-sdk/client-textract";
 import { S3Client, PutObjectCommand, GetObjectCommand } from "@aws-sdk/client-s3";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "crypto";
 
 const textractClient = new TextractClient({ region: process.env.AWS_REGION || 'us-east-1' });
 const s3Client = new S3Client({ region: process.env.AWS_REGION || 'us-east-1' });
@@ -73,7 +73,7 @@ export async function extractDocument(pool: any, documentId: number) {
 
     // 5. Save JSON to S3
     const resultS3Bucket = doc.s3_bucket; // Use the same bucket for results
-    const resultS3Key = `textract-output/${documentId}-${uuidv4()}.json`;
+    const resultS3Key = `textract-output/${documentId}-${randomUUID()}.json`;
     await s3Client.send(new PutObjectCommand({
       Bucket: resultS3Bucket,
       Key: resultS3Key,

@@ -115,21 +115,27 @@ export async function generateEnterpriseSeed() {
   }
 
   // Generate Sales
+  const salesData = [];
+  const saleProductsData = [];
+  
   for (let i = 2000; i < 3500; i++) {
     const userId = Math.floor(Math.random() * 14) + 2;
     const sDate = randomDate(startDate, endDate);
     const regionId = pickWeighted([1, 2, 3, 4], regionWeights);
     const total = Math.round(Math.random() * 20000 + 100);
-    await pool.query(`INSERT INTO Sale (sale_id, user_id, total_amount, sale_date, region_id) VALUES (?, ?, ?, ?, ?)`, [i, userId, total, sDate, regionId]);
+    salesData.push([i, userId, total, sDate, regionId]);
 
     const items = Math.floor(Math.random() * 4) + 1;
     for (let j = 0; j < items; j++) {
       const pId = Math.floor(Math.random() * 85) + 1;
       const qty = Math.floor(Math.random() * 50) + 1;
       const uprice = Math.round(Math.random() * 500 + 10);
-      await pool.query(`INSERT IGNORE INTO Sale_Product (sale_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)`, [i, pId, qty, uprice]);
+      saleProductsData.push([i, pId, qty, uprice]);
     }
   }
+  
+  await pool.query(`INSERT INTO Sale (sale_id, user_id, total_amount, sale_date, region_id) VALUES ?`, [salesData]);
+  await pool.query(`INSERT IGNORE INTO Sale_Product (sale_id, product_id, quantity, unit_price) VALUES ?`, [saleProductsData]);
 
   // Deterministic Trace Generation
   console.log('Generating Mathematically Sound Compliance Traces & Cases...');

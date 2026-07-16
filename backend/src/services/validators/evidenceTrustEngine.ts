@@ -1,6 +1,6 @@
 import { OcrValidationResult } from './ocrQualityValidator';
 import { AuthenticityResult } from './documentAuthenticityValidator';
-import { StructureResult } from './structureValidator';
+import { StructureValidationResult } from './structureValidator';
 
 export interface EvidenceTrustResult {
   documentId: number;
@@ -16,7 +16,7 @@ export function calculateEvidenceTrust(
   documents: any[],
   ocrResults: OcrValidationResult[],
   authenticityResults: AuthenticityResult[],
-  structureResults: StructureResult[]
+  structureResults: StructureValidationResult[]
 ): EvidenceTrustResult[] {
   const results: EvidenceTrustResult[] = [];
 

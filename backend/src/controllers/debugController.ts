@@ -8,7 +8,7 @@ import { ExplainabilityService } from '../services/explainabilityService';
 export const getEvaluationTrace = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
   const pool = getDb();
-  const [rows] = await pool.query('SELECT * FROM COMPLIANCE_EVALUATION_TRACE WHERE evaluation_id = ?', [id]);
+  const [rows] = await pool.query<mysql.RowDataPacket[]>('SELECT * FROM COMPLIANCE_EVALUATION_TRACE WHERE evaluation_id = ?', [id]);
   res.json({ success: true, data: rows[0] || null });
 });
 

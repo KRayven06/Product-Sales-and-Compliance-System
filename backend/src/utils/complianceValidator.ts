@@ -1,4 +1,4 @@
-import { ComplianceReportDTO } from '../services/complianceReportService';
+import { ComplianceReportDTO } from '../models/complianceReportDTO';
 
 /**
  * Validates a ComplianceReportDTO to ensure data integrity and structural consistency.
@@ -18,7 +18,7 @@ export function validateComplianceReport(report: ComplianceReportDTO): void {
     throw new Error(`Invalid compliance score: ${executiveSummary.score}. Must be between 0 and 100.`);
   }
 
-  const actualFailures = evaluatedRules.filter(r => r.status === 'FAIL').length;
+  const actualFailures = evaluatedRules.filter((r: any) => r.status === 'FAIL').length;
   
   if (executiveSummary.failedCount !== actualFailures) {
     throw new Error(`Integrity Error: executiveSummary.failedCount (${executiveSummary.failedCount}) does not match actual FAIL rules (${actualFailures}).`);
@@ -34,7 +34,7 @@ export function validateComplianceReport(report: ComplianceReportDTO): void {
     }
   }
 
-  const criticalViolations = evaluatedRules.filter(r => r.status === 'FAIL' && r.severity === 'CRITICAL').length;
+  const criticalViolations = evaluatedRules.filter((r: any) => r.status === 'FAIL' && r.severity === 'CRITICAL').length;
   if (executiveSummary.criticalIssues !== criticalViolations) {
     throw new Error(`Integrity Error: executiveSummary.criticalIssues (${executiveSummary.criticalIssues}) does not match actual CRITICAL failures (${criticalViolations}).`);
   }

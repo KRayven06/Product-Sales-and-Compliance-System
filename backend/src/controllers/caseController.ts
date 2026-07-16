@@ -55,7 +55,7 @@ export const updateCaseStatus = asyncHandler(async (req: Request, res: Response)
   // Hardcoded for now until auth is fully piped through
   const userId = 1; 
   
-  await CaseWorkflowService.updateStatus(parseInt(id), status, userId, reason || 'Status updated via API');
+  await CaseWorkflowService.updateStatus(parseInt(id as string, 10), status, userId, reason || 'Status updated via API');
   res.json({ success: true, message: 'Case status updated successfully' });
 });
 
@@ -65,7 +65,7 @@ export const assignCaseOwner = asyncHandler(async (req: Request, res: Response) 
   
   const userId = 1;
   
-  await CaseWorkflowService.assignOwner(parseInt(id), ownerId, userId);
+  await CaseWorkflowService.assignOwner(parseInt(id as string, 10), ownerId, userId);
   res.json({ success: true, message: 'Case assigned successfully' });
 });
 

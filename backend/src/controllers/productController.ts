@@ -110,7 +110,7 @@ export const getProductById = asyncHandler(async (req: Request, res: Response) =
   const product = productRows[0];
 
   // Fetch the authoritative compliance report using the SSOT service
-  const report = await ComplianceReportService.getComplianceReport(parseInt(id, 10));
+  const report = await ComplianceReportService.getComplianceReport(parseInt(id as string, 10));
 
   res.json({
     success: true,
@@ -201,7 +201,7 @@ export const createProduct = asyncHandler(async (req: any, res: Response) => {
           connection,
           productId,
           reportId,
-          v.regulationVersionId,
+          v.regulationVersionId || 0,
           v.ruleId,
           `Violation: ${v.description}`,
           `Failed rule ${v.ruleId} in ${v.regulationName} (${v.regulationVersion}). Clause: ${v.clause}. Missing Evidence: ${v.missingEvidence || 'None'}`,
@@ -310,7 +310,7 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
     }
 
     console.log(`[PRODUCT_CONTROLLER] Updating product ${id}, calling evaluateCompliance...`);
-    const { finalStatus, complianceChecks, confidence_score, report, evaluationId } = await evaluateCompliance(connection, parseInt(id), productRow.region_id, productRow);
+    const { finalStatus, complianceChecks, confidence_score, report, evaluationId } = await evaluateCompliance(connection, parseInt(id as string, 10), productRow.region_id, productRow);
     
     // Save Compliance Report
     const [reportResult] = await connection.query<mysql.ResultSetHeader>(
@@ -329,9 +329,9 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
       try {
         await CaseWorkflowService.createCaseWithConnection(
           connection,
-          parseInt(id),
+          parseInt(id as string, 10),
           reportId,
-          v.regulationVersionId,
+          v.regulationVersionId || 0,
           v.ruleId,
           `Violation: ${v.description}`,
           `Failed rule ${v.ruleId} in ${v.regulationName} (${v.regulationVersion}). Clause: ${v.clause}. Missing Evidence: ${v.missingEvidence || 'None'}`,
@@ -359,7 +359,7 @@ export const updateProduct = asyncHandler(async (req: Request, res: Response) =>
     res.json({
       success: true,
       data: {
-        productId: parseInt(id), 
+        productId: parseInt(id as string, 10), 
         complianceScore: report.score,
         complianceStatus: finalStatus,
         evaluatedRules: report.evaluatedRules,

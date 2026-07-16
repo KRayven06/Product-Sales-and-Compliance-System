@@ -62,7 +62,7 @@ export const extractDocumentManual = asyncHandler(async (req: Request, res: Resp
   const pool = getDb();
   const { id } = req.params;
   
-  const result = await extractDocument(pool, parseInt(id));
+  const result = await extractDocument(pool, parseInt(id as string, 10));
   
   res.json(result);
 });

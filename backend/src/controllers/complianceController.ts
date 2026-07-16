@@ -7,7 +7,7 @@ import { ComplianceReportService } from '../services/complianceReportService';
 
 export const getComplianceReport = asyncHandler(async (req: Request, res: Response) => {
   const { id } = req.params;
-  const productId = parseInt(id, 10);
+  const productId = parseInt(id as string, 10);
   
   if (isNaN(productId)) {
     return res.status(400).json({ success: false, message: 'Invalid product ID' });
@@ -58,7 +58,7 @@ export const getComplianceRecords = asyncHandler(async (req: Request, res: Respo
 
 export const getExplanation = asyncHandler(async (req: Request, res: Response) => {
   const { violationId } = req.params;
-  const result = await generateExplanation(parseInt(violationId));
+  const result = await generateExplanation(parseInt(violationId as string, 10));
   res.json({ success: true, data: result });
 });
 
